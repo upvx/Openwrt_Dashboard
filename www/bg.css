@@ -1,0 +1,21 @@
+body {
+  background-image: none;
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -24px;
+  z-index: -1;
+  background-color: #000;
+  background-image: url("https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN");
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) brightness(0.55);
+}
+
+:root {
+  --card-bg: rgba(20, 20, 24, 0.56);
+  --card-hover: rgba(38, 38, 44, 0.72);
+}

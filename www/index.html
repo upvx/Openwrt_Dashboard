@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>始発駅</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    :root {
+      --bg: #000000;
+      --card-bg: rgba(28, 28, 30, 0.72);
+      --card-hover: rgba(44, 44, 46, 0.85);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hover: rgba(255, 255, 255, 0.18);
+      --text: #f5f5f7;
+      --text-sub: #8e8e93;
+      --accent: #0a84ff;
+      --green: #30d158;
+      --orange: #ff9f0a;
+      --red: #ff453a;
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(10, 132, 255, 0.16), transparent 40%),
+        radial-gradient(circle at 82% 18%, rgba(48, 209, 88, 0.10), transparent 38%),
+        radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.12), transparent 45%);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      justify-content: center;
+      padding: 36px 20px 60px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .header { text-align: center; }
+    .clock { font-size: 52px; font-weight: 600; letter-spacing: -1.5px; line-height: 1.1; }
+    .date { margin-top: 4px; font-size: 14px; color: var(--text-sub); }
+
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    /* 搜索框 */
+    .search-box {
+      position: relative;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      padding: 8px 10px 8px 12px;
+      gap: 10px;
+      border-radius: 16px;
+    }
+    .search-box:focus-within {
+      border-color: rgba(10, 132, 255, 0.6);
+      background: rgba(36, 36, 38, 0.85);
+    }
+
+    .engine-dropdown { position: relative; }
+    .engine-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .engine-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+    .engine-menu {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 0;
+      min-width: 185px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(32, 32, 36, 0.85);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 100;
+    }
+    .engine-menu.open { display: flex; }
+
+    .engine-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .engine-item:hover { background: rgba(255, 255, 255, 0.1); }
+    .engine-item.active { background: rgba(10, 132, 255, 0.28); font-weight: 500; }
+
+    .engine-kbd {
+      font-size: 11px;
+      color: var(--text-sub);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .engine-item.active .engine-kbd { color: #fff; background: rgba(255, 255, 255, 0.18); }
+
+    .search-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+      padding: 6px 4px;
+    }
+    .search-input::placeholder { color: var(--text-sub); }
+    .search-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .search-btn:hover { opacity: 0.9; }
+
+    /* 双栏主状态 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+    }
+    @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .panel-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-sub); flex-shrink: 0; }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px rgba(48, 209, 88, 0.6); }
+    .dot.offline { background: var(--red); }
+
+    .badge {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-sub);
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .badge:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-item { background: rgba(255, 255, 255, 0.04); border-radius: 14px; padding: 11px 14px; }
+    .stat-label { font-size: 12px; color: var(--text-sub); margin-bottom: 3px; }
+    .stat-val { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* OpenWrt 进度条与内核报错栏 */
+    .bar-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .bar-item { display: flex; flex-direction: column; gap: 5px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+    .bar-meta strong { color: var(--text); font-weight: 500; }
+    .bar-track { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.3s ease; width: 0%; }
+    .bar-fill.warn { background: var(--orange); }
+    .bar-fill.danger { background: var(--red); }
+
+    .sys-chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .sys-chip {
+      flex: 1;
+      min-width: 90px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-sub);
+    }
+    .sys-chip strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .sys-chip strong.ok { color: var(--green); }
+    .sys-chip strong.warn { color: var(--orange); }
+    .sys-chip strong.err { color: var(--red); }
+
+    /* 折叠策略组 */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px;
+      margin-bottom: -8px;
+    }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--text-sub); letter-spacing: 0.4px; }
+
+    .policy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .policy-grid.collapsed { display: none; }
+
+    .policy-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .policy-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .policy-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .policy-type { font-size: 11px; color: var(--text-sub); background: rgba(255,255,255,0.06); padding: 2px 7px; border-radius: 6px; }
+    .policy-select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+    .policy-select option { background: #1c1c1e; color: var(--text); }
+    .policy-select:disabled { opacity: 0.7; cursor: default; }
+
+    /* 常用站点 */
+    .bookmarks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .bm-card {
+      padding: 14px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .bm-card:hover { background: var(--card-hover); border-color: var(--border-hover); }
+    .bm-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .bm-icon img { width: 26px; height: 26px; object-fit: contain; border-radius: 4px; }
+    .bm-info { overflow: hidden; }
+    .bm-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bm-desc { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  </style>
+  <link rel="stylesheet" href="bg.css" />
+  <link rel="stylesheet" href="extra.css" />
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="clock" id="clock">00:00</div>
+      <div class="date" id="date"></div>
+    </div>
+
+    <!-- 多引擎搜索 -->
+    <form class="glass search-box" id="searchForm" target="_blank">
+      <div class="engine-dropdown" id="engineDropdown">
+        <button class="engine-btn" id="engineBtn" type="button">
+          <span id="engineLabel">Google</span>
+          <span style="font-size:10px;opacity:0.65;">▼</span>
+        </button>
+        <div class="engine-menu" id="engineMenu"></div>
+      </div>
+      <input class="search-input" id="searchInput" type="text" placeholder="搜索..." autocomplete="off" autofocus />
+      <button class="search-btn" type="submit">搜索</button>
+    </form>
+
+    <!-- OpenClash 与 OpenWrt 实时状态 -->
+    <div class="grid-2">
+      <div class="glass panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="dot" id="ocDot"></span>
+            <span>OpenClash</span>
+            <span class="badge" id="ocMode">连接中</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="badge" id="setSecretBtn" type="button">密钥</button>
+            <a class="badge" id="zashboardLink" target="_blank">Zashboard ↗</a>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-item"><div class="stat-label">实时下载</div><div class="stat-val" id="ocDownSpeed">--</div></div>
+          <div class="stat-item"><div class="stat-label">实时上传</div><div class="stat-val" id="ocUpSpeed">--</div></div>
+          <div class="stat-item"><div class="stat-label">活跃连接</div><div class="stat-val" id="ocConns">--</div></div>
+          <div class="stat-item"><div class="stat-label">累计流量</div><div class="stat-val" id="ocTotal">--</div></div>
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="dot" id="owDot"></span>
+            <span>MT3600BE</span>
+            <span class="badge" id="owUptime">--</span>
+            <span class="badge" id="owKernel">--</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <a class="badge" id="glAdminLink" target="_blank">GL.iNet ↗</a>
+            <a class="badge" id="luciLink" target="_blank">LuCI ↗</a>
+          </div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar-item">
+            <div class="bar-meta"><span>CPU / 温度</span><strong id="owCpuText">--</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="owCpuBar"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta"><span>物理内存</span><strong id="owMemText">--</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="owMemBar"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta"><span>Swap 交换区</span><strong id="owSwapText">--</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="owSwapBar"></div></div>
+          </div>
+          <div class="bar-meta">
+            <span>系统负载 (1/5/15m)</span><strong id="owLoad">--</strong>
+          </div>
+          <div class="sys-chips" title="基于 dmesg 统计的内核警告与异常次数">
+            <div class="sys-chip"><span>内核报错 1m</span><strong id="err1m">--</strong></div>
+            <div class="sys-chip"><span>60m</span><strong id="err60m">--</strong></div>
+            <div class="sys-chip"><span>24h</span><strong id="err24h">--</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 常用站点（置顶到策略组上方，免翻页直达） -->
+    <div class="section-head"><div class="section-title">常用站点</div></div>
+    <div class="bookmarks" id="bookmarks"></div>
+
+    <!-- 默认折叠的代理策略组 -->
+    <div class="section-head">
+      <div class="section-title" id="policyTitle">代理策略组</div>
+      <div style="display:flex; gap:6px;">
+        <button class="badge" id="togglePolicyBtn" type="button">展开 ▾</button>
+        <button class="badge" id="refreshPolicyBtn" type="button">刷新</button>
+      </div>
+    </div>
+    <div class="policy-grid collapsed" id="policyGrid">
+      <div class="glass policy-card" style="color:var(--text-sub); font-size:13px;">等待连接 OpenClash API...</div>
+    </div>
+  </div>
+
+  <script>
+    const ROUTER_HOST = window.location.hostname || '192.168.8.1';
+    const UHTTPD_PORT = 8080; // OpenWrt uhttpd 端口（执行 /cgi-bin/sysinfo）
+    const CLASH_PORT = 9090;
+    const DEFAULT_SECRET = '';
+
+    const ENGINE_LIST = [
+      { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=' },
+      { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=' },
+      { id: 'baidu', name: '百度', url: 'https://www.baidu.com/s?wd=' },
+      { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+      { id: 'github', name: 'GitHub', url: 'https://github.com/search?q=' }
+    ];
+
+    const BOOKMARKS = [
+      { name: 'GitHub', desc: '代码托管', url: 'https://github.com', domain: 'github.com' },
+      { name: 'Bilibili', desc: '视频弹幕网', url: 'https://www.bilibili.com', domain: 'bilibili.com' },
+      { name: 'YouTube', desc: '视频平台', url: 'https://www.youtube.com', domain: 'youtube.com' },
+      { name: 'X (Twitter)', desc: '动态资讯', url: 'https://x.com', domain: 'x.com' },
+      { name: 'Gemini', desc: 'AI 助手', url: 'https://gemini.google.com', domain: 'gemini.google.com' }
+    ];
+
+    document.getElementById('glAdminLink').href = `http://${ROUTER_HOST}/`;
+    document.getElementById('luciLink').href = `http://${ROUTER_HOST}:${UHTTPD_PORT}/cgi-bin/luci/`;
+    document.getElementById('zashboardLink').href = `http://${ROUTER_HOST}:${CLASH_PORT}/ui/zashboard/`;
+
+    // 渲染高清图标书签
+    const bmEl = document.getElementById('bookmarks');
+    BOOKMARKS.forEach(item => {
+      const a = document.createElement('a');
+      a.className = 'glass bm-card';
+      a.href = item.url;
+      a.target = '_blank';
+      const iconUrl = `https://www.google.com/s2/favicons?domain=${item.domain}&sz=128`;
+      a.innerHTML = `
+        <div class="bm-icon">
+          <img src="${iconUrl}" alt="${item.name}" onerror="this.style.display='none';this.parentElement.textContent='${item.name[0]}'" />
+        </div>
+        <div class="bm-info">
+          <div class="bm-name">${item.name}</div>
+          <div class="bm-desc">${item.desc}</div>
+        </div>`;
+      bmEl.appendChild(a);
+    });
+
+    // 时钟
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent =
+        now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+      document.getElementById('date').textContent =
+        now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // 多引擎下拉 + Alt+数字 快捷键
+    let currentEngine = localStorage.getItem('nav_engine') || 'google';
+    if (!ENGINE_LIST.some(e => e.id === currentEngine)) currentEngine = 'google';
+
+    const engineBtn = document.getElementById('engineBtn');
+    const engineLabel = document.getElementById('engineLabel');
+    const engineMenu = document.getElementById('engineMenu');
+    const searchInput = document.getElementById('searchInput');
+
+    function setEngine(id) {
+      const target = ENGINE_LIST.find(e => e.id === id);
+      if (!target) return;
+      currentEngine = target.id;
+      localStorage.setItem('nav_engine', currentEngine);
+      engineLabel.textContent = target.name;
+      renderEngineMenu();
+      engineMenu.classList.remove('open');
+    }
+
+    function renderEngineMenu() {
+      engineMenu.innerHTML = '';
+      ENGINE_LIST.forEach((e, idx) => {
+        const item = document.createElement('div');
+        item.className = 'engine-item' + (e.id === currentEngine ? ' active' : '');
+        item.innerHTML = `<span>${e.name}</span><span class="engine-kbd">Alt+${idx + 1}</span>`;
+        item.addEventListener('click', () => { setEngine(e.id); searchInput.focus(); });
+        engineMenu.appendChild(item);
+      });
+    }
+
+    setEngine(currentEngine);
+    engineBtn.addEventListener('click', e => { e.stopPropagation(); engineMenu.classList.toggle('open'); });
+    document.addEventListener('click', () => engineMenu.classList.remove('open'));
+
+    document.addEventListener('keydown', e => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const num = parseInt(e.code.replace('Digit', ''), 10);
+        if (num >= 1 && num <= ENGINE_LIST.length) {
+          e.preventDefault();
+          setEngine(ENGINE_LIST[num - 1].id);
+          searchInput.focus();
+        }
+      }
+    });
+
+    document.getElementById('searchForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const q = searchInput.value.trim();
+      const target = ENGINE_LIST.find(item => item.id === currentEngine);
+      if (q && target) window.open(target.url + encodeURIComponent(q), '_blank');
+    });
+
+    // 策略组折叠开关
+    const policyGrid = document.getElementById('policyGrid');
+    const togglePolicyBtn = document.getElementById('togglePolicyBtn');
+    togglePolicyBtn.addEventListener('click', () => {
+      const isCollapsed = policyGrid.classList.toggle('collapsed');
+      togglePolicyBtn.textContent = isCollapsed ? '展开 ▾' : '收起 ▴';
+    });
+
+    // 密钥管理
+    function getSecret() { return localStorage.getItem('clash_secret') ?? DEFAULT_SECRET; }
+    document.getElementById('setSecretBtn').addEventListener('click', () => {
+      const val = prompt('请输入 OpenClash 控制面板密钥 (Secret)：', getSecret());
+      if (val !== null) {
+        localStorage.setItem('clash_secret', val.trim());
+        fetchClashStatus();
+        fetchPolicies();
+      }
+    });
+
+    function formatBytes(bytes, isSpeed = false) {
+      if (bytes === undefined || bytes === null || isNaN(bytes)) return '--';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let i = 0, num = Math.max(0, bytes);
+      while (num >= 1024 && i < units.length - 1) { num /= 1024; i++; }
+      return num.toFixed(i === 0 ? 0 : 1) + ' ' + units[i] + (isSpeed ? '/s' : '');
+    }
+
+    function formatUptime(sec) {
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `${d}天${h}时` : `${h}时${m}分`;
+    }
+
+    function setErrBadge(id, val) {
+      const el = document.getElementById(id);
+      el.textContent = val;
+      el.className = val === 0 ? 'ok' : val < 5 ? 'warn' : 'err';
+    }
+
+    // 1. 拉取 OpenWrt 实时状态（走 8080 端口 uhttpd）
+    async function fetchOpenWrt() {
+      const dot = document.getElementById('owDot');
+      try {
+        const res = await fetch(`http://${ROUTER_HOST}:${UHTTPD_PORT}/cgi-bin/sysinfo`);
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        dot.className = 'dot online';
+        document.getElementById('owUptime').textContent = '运行 ' + formatUptime(d.uptime);
+        document.getElementById('owKernel').textContent = d.kernel || '--';
+        document.getElementById('owLoad').textContent = d.load;
+
+        // CPU 与温度
+        const tempStr = d.temp > 0 ? ` / ${d.temp}°C` : '';
+        document.getElementById('owCpuText').textContent = `${d.cpu}%${tempStr}`;
+        const cpuBar = document.getElementById('owCpuBar');
+        cpuBar.style.width = d.cpu + '%';
+        cpuBar.className = 'bar-fill' + (d.cpu > 85 ? ' danger' : d.cpu > 65 ? ' warn' : '');
+
+        // 物理内存
+        const memUsed = d.memTotal - d.memAvail;
+        const memPct = Math.round((memUsed / d.memTotal) * 100);
+        document.getElementById('owMemText').textContent =
+          `${(memUsed/1024).toFixed(0)} / ${(d.memTotal/1024).toFixed(0)} MiB (${memPct}%)`;
+        const memBar = document.getElementById('owMemBar');
+        memBar.style.width = memPct + '%';
+        memBar.className = 'bar-fill' + (memPct > 85 ? ' danger' : memPct > 70 ? ' warn' : '');
+
+        // Swap
+        const swapUsed = d.swapTotal - d.swapFree;
+        const swapPct = d.swapTotal > 0 ? Math.round((swapUsed / d.swapTotal) * 100) : 0;
+        document.getElementById('owSwapText').textContent =
+          d.swapTotal > 0 ? `${(swapUsed/1024).toFixed(0)} / ${(d.swapTotal/1024).toFixed(0)} MiB (${swapPct}%)` : '未启用';
+        document.getElementById('owSwapBar').style.width = swapPct + '%';
+
+        // 内核报错统计
+        setErrBadge('err1m', d.err1m);
+        setErrBadge('err60m', d.err60m);
+        setErrBadge('err24h', d.err24h);
+      } catch {
+        dot.className = 'dot offline';
+      }
+    }
+
+    // 2. 拉取 OpenClash 状态
+    let lastUp = null, lastDown = null, lastTime = null;
+    async function fetchClashStatus() {
+      const apiBase = `http://${ROUTER_HOST}:${CLASH_PORT}`;
+      const secret = getSecret();
+      const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
+      const dot = document.getElementById('ocDot');
+      const modeEl = document.getElementById('ocMode');
+
+      try {
+        const [cfgRes, connRes] = await Promise.all([
+          fetch(`${apiBase}/configs`, { headers }),
+          fetch(`${apiBase}/connections`, { headers })
+        ]);
+        if (!cfgRes.ok || !connRes.ok) throw new Error();
+        const cfg = await cfgRes.json();
+        const conn = await connRes.json();
+        const now = Date.now();
+
+        dot.className = 'dot online';
+        modeEl.textContent = (cfg.mode || 'Rule').toUpperCase();
+
+        const upTotal = conn.uploadTotal || 0;
+        const downTotal = conn.downloadTotal || 0;
+        if (lastTime !== null) {
+          const dt = Math.max(0.5, (now - lastTime) / 1000);
+          document.getElementById('ocUpSpeed').textContent = formatBytes((upTotal - lastUp) / dt, true);
+          document.getElementById('ocDownSpeed').textContent = formatBytes((downTotal - lastDown) / dt, true);
+        }
+        lastUp = upTotal; lastDown = downTotal; lastTime = now;
+        document.getElementById('ocConns').textContent = (conn.connections || []).length;
+        document.getElementById('ocTotal').textContent = formatBytes(upTotal + downTotal);
+      } catch {
+        dot.className = 'dot offline';
+        modeEl.textContent = '离线 / 密钥错误';
+      }
+    }
+
+    // 3. 拉取策略组
+    async function fetchPolicies() {
+      const apiBase = `http://${ROUTER_HOST}:${CLASH_PORT}`;
+      const secret = getSecret();
+      const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
+
+      try {
+        const res = await fetch(`${apiBase}/proxies`, { headers });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const proxies = data.proxies || {};
+
+        const groups = Object.values(proxies).filter(
+          p => ['Selector', 'URLTest', 'Fallback'].includes(p.type) && p.name !== 'GLOBAL'
+        );
+
+        document.getElementById('policyTitle').textContent = `代理策略组 (${groups.length})`;
+        if (!groups.length) {
+          policyGrid.innerHTML = '<div class="glass policy-card" style="color:var(--text-sub);font-size:13px;">未读取到策略组</div>';
+          return;
+        }
+
+        policyGrid.innerHTML = '';
+        groups.forEach(g => {
+          const card = document.createElement('div');
+          card.className = 'glass policy-card';
+          const isSelector = g.type === 'Selector';
+          const optionsHtml = (g.all || []).map(node =>
+            `<option value="${node}" ${node === g.now ? 'selected' : ''}>${node}</option>`
+          ).join('');
+
+          card.innerHTML = `
+            <div class="policy-top">
+              <span class="policy-name" title="${g.name}">${g.name}</span>
+              <span class="policy-type">${g.type}</span>
+            </div>
+            <select class="policy-select" ${isSelector ? '' : 'disabled'}>${optionsHtml}</select>
+          `;
+
+          if (isSelector) {
+            const sel = card.querySelector('select');
+            sel.addEventListener('change', async () => {
+              await fetch(`${apiBase}/proxies/${encodeURIComponent(g.name)}`, {
+                method: 'PUT',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: sel.value })
+              });
+            });
+          }
+          policyGrid.appendChild(card);
+        });
+      } catch {
+        policyGrid.innerHTML = '<div class="glass policy-card" style="color:var(--text-sub);font-size:13px;">无法加载策略组（请点击上方「密钥」按钮填写 Secret）</div>';
+      }
+    }
+
+    document.getElementById('refreshPolicyBtn').addEventListener('click', fetchPolicies);
+
+    fetchOpenWrt();
+    fetchClashStatus();
+    fetchPolicies();
+    setInterval(fetchOpenWrt, 3000);
+    setInterval(fetchClashStatus, 2000);
+  </script>
+  <script src="extra.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
