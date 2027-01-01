@@ -197,7 +197,86 @@
     .grid-2.single-col { grid-template-columns: 1fr; }
     @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    .panel { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .panel { position: relative; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .panel.has-multi-devices { margin-bottom: 4px; }
+    .device-edge-zone {
+      position: absolute;
+      top: 46px;
+      bottom: 14px;
+      width: 42px;
+      display: none;
+      align-items: center;
+      z-index: 6;
+    }
+    .panel.has-multi-devices .device-edge-zone { display: flex; }
+    .device-edge-zone.prev { left: 0; justify-content: flex-start; padding-left: 6px; }
+    .device-edge-zone.next { right: 0; justify-content: flex-end; padding-right: 6px; }
+    .device-nav-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(28, 28, 34, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(245, 245, 247, 0.9);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0;
+      transform: scale(0.88);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease;
+    }
+    .device-edge-zone:hover .device-nav-btn,
+    .device-nav-btn:focus-visible {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+    .device-nav-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    .device-nav-btn:active { transform: scale(0.92); }
+    .device-dots {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -18px;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      z-index: 4;
+    }
+    .panel.has-multi-devices .device-dots { display: flex; }
+    .device-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 99px;
+      border: none;
+      padding: 0;
+      background: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, transform 0.16s ease;
+    }
+    .device-dot:hover { background: rgba(255, 255, 255, 0.56); }
+    .device-dot.active {
+      width: 14px;
+      background: rgba(255, 255, 255, 0.92);
+    }
+    @keyframes deviceFadeIn {
+      0% { opacity: 0.45; transform: translateY(2px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .panel.device-switching > .panel-head,
+    .panel.device-switching > .bar-wrap,
+    .panel.device-switching > .oc-spark-wrap {
+      animation: deviceFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .panel-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-sub); flex-shrink: 0; }
@@ -540,6 +619,17 @@
             <span class="oc-spark-dot" id="owSparkDot"></span>
           </div>
         </div>
+        <div class="device-edge-zone prev" aria-label="上一台设备">
+          <button class="device-nav-btn" id="devicePrevBtn" type="button" title="上一台设备">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5L4 6l3.5 3.5"/></svg>
+          </button>
+        </div>
+        <div class="device-edge-zone next" aria-label="下一台设备">
+          <button class="device-nav-btn" id="deviceNextBtn" type="button" title="下一台设备">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg>
+          </button>
+        </div>
+        <div class="device-dots" id="deviceDots" role="tablist" aria-label="硬件设备切换"></div>
       </div>
     </div>
 

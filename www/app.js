@@ -34,7 +34,9 @@
     showAdminLink: !isExt,
     adminLabel: '管理后台',
     adminUrl: '',
-    luciUrl: ''
+    luciUrl: '',
+    deviceAutoSwitchSec: 0,
+    devices: []
   };
 
   function loadJson(key, fallback) {
@@ -54,9 +56,63 @@
   if (!ENGINE_LIST.length) ENGINE_LIST = JSON.parse(JSON.stringify(DEFAULT_ENGINES));
   let BOOKMARKS = loadJson('nav_bookmarks', DEFAULT_BOOKMARKS);
   let ROUTER_CONFIG = Object.assign({}, DEFAULT_ROUTER_CONFIG, loadJson('nav_router_config', DEFAULT_ROUTER_CONFIG));
-  let detectedRouterModel = '';
+  const OW_SPARK_MAX = 24;
+  const deviceStates = new Map();
+  let activeDeviceIdx = 0;
+  let autoSwitchTimer = null;
+  let routerPanelHovered = false;
 
-  function getUhttpdPort() { return Number(ROUTER_CONFIG.uhttpdPort) || 8080; }
+  function normalizeDevice(dev, idx) {
+    return {
+      id: (dev && dev.id) ? String(dev.id) : `dev_${idx + 1}`,
+      mode: dev?.mode === 'custom' ? 'custom' : 'auto',
+      name: String(dev?.name ?? 'OpenWrt'),
+      sysinfoUrl: String(dev?.sysinfoUrl ?? ''),
+      uhttpdPort: Number(dev?.uhttpdPort) || 8080,
+      showAdminLink: dev?.showAdminLink !== undefined ? !!dev.showAdminLink : !isExt,
+      adminLabel: String(dev?.adminLabel ?? '管理后台'),
+      adminUrl: String(dev?.adminUrl ?? ''),
+      luciUrl: String(dev?.luciUrl ?? '')
+    };
+  }
+
+  function getDevices() {
+    if (Array.isArray(ROUTER_CONFIG.devices) && ROUTER_CONFIG.devices.length > 0) {
+      return ROUTER_CONFIG.devices.map((d, i) => normalizeDevice(d, i));
+    }
+    return [normalizeDevice({
+      id: 'dev_primary',
+      mode: ROUTER_CONFIG.mode,
+      name: ROUTER_CONFIG.name,
+      sysinfoUrl: ROUTER_CONFIG.sysinfoUrl,
+      uhttpdPort: ROUTER_CONFIG.uhttpdPort,
+      showAdminLink: ROUTER_CONFIG.showAdminLink,
+      adminLabel: ROUTER_CONFIG.adminLabel,
+      adminUrl: ROUTER_CONFIG.adminUrl,
+      luciUrl: ROUTER_CONFIG.luciUrl
+    }, 0)];
+  }
+
+  function getDeviceState(devId) {
+    if (!deviceStates.has(devId)) {
+      deviceStates.set(devId, {
+        online: null,
+        data: null,
+        detectedModel: '',
+        cpuHistory: new Array(OW_SPARK_MAX).fill(0),
+        tempHistory: new Array(OW_SPARK_MAX).fill(0)
+      });
+    }
+    return deviceStates.get(devId);
+  }
+
+  function getActiveDevice() {
+    const list = getDevices();
+    if (activeDeviceIdx >= list.length || activeDeviceIdx < 0) activeDeviceIdx = 0;
+    return list[activeDeviceIdx];
+  }
+
+  function getUhttpdPort(dev) { return Number(dev?.uhttpdPort ?? ROUTER_CONFIG.uhttpdPort) || 8080; }
   function getClashPort() { return Number(ROUTER_CONFIG.clashPort) || 9090; }
 
   function safeHttpUrl(url) {
@@ -76,13 +132,64 @@
     return `http://${ROUTER_HOST}:${getClashPort()}`;
   }
 
-  function getSysinfoUrl() {
-    const custom = safeHttpUrl(ROUTER_CONFIG.sysinfoUrl);
+  function getDeviceSysinfoUrl(dev) {
+    const custom = safeHttpUrl(dev?.sysinfoUrl);
     if (custom) return custom;
     if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
       return '/cgi-bin/sysinfo';
     }
-    return `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/sysinfo`;
+    return `http://${ROUTER_HOST}:${getUhttpdPort(dev)}/cgi-bin/sysinfo`;
+  }
+
+  function renderDeviceDots() {
+    const dotsEl = document.getElementById('deviceDots');
+    const routerPanel = document.getElementById('routerPanel');
+    const list = getDevices();
+    const multi = list.length > 1;
+    if (routerPanel) routerPanel.classList.toggle('has-multi-devices', multi);
+    if (!dotsEl) return;
+    if (!multi) {
+      dotsEl.innerHTML = '';
+      return;
+    }
+    dotsEl.innerHTML = list.map((d, i) => {
+      const st = getDeviceState(d.id);
+      const label = (d.mode === 'custom' && d.name.trim()) ? d.name.trim() : (st.detectedModel || d.name || `设备 ${i + 1}`);
+      return `<button class="device-dot ${i === activeDeviceIdx ? 'active' : ''}" type="button" data-dev-idx="${i}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"></button>`;
+    }).join('');
+  }
+
+  function resetAutoSwitchTimer() {
+    if (autoSwitchTimer) {
+      clearInterval(autoSwitchTimer);
+      autoSwitchTimer = null;
+    }
+    const sec = Number(ROUTER_CONFIG.deviceAutoSwitchSec) || 0;
+    const list = getDevices();
+    if (sec > 0 && list.length > 1 && ROUTER_CONFIG.showRouterCard !== false) {
+      autoSwitchTimer = setInterval(() => {
+        if (!routerPanelHovered && document.visibilityState === 'visible') {
+          switchDevice(activeDeviceIdx + 1, true);
+        }
+      }, sec * 1000);
+    }
+  }
+
+  function switchDevice(nextIdx, animate = true) {
+    const list = getDevices();
+    if (list.length <= 1) return;
+    activeDeviceIdx = ((nextIdx % list.length) + list.length) % list.length;
+    applyRouterConfig();
+    renderActiveDeviceData();
+    if (animate) {
+      const panel = document.getElementById('routerPanel');
+      if (panel) {
+        panel.classList.remove('device-switching');
+        void panel.offsetWidth;
+        panel.classList.add('device-switching');
+      }
+    }
+    resetAutoSwitchTimer();
   }
 
   function applyRouterConfig() {
@@ -100,22 +207,27 @@
     if (routerPanel) routerPanel.style.display = showCard ? '' : 'none';
     if (mainGrid) mainGrid.classList.toggle('single-col', !showCard);
 
-    if (ROUTER_CONFIG.mode === 'custom' && ROUTER_CONFIG.name.trim()) {
-      modelEl.textContent = ROUTER_CONFIG.name.trim();
+    const dev = getActiveDevice();
+    const st = getDeviceState(dev.id);
+
+    if (dev.mode === 'custom' && dev.name.trim()) {
+      modelEl.textContent = dev.name.trim();
     } else {
-      modelEl.textContent = detectedRouterModel || ROUTER_CONFIG.name || 'OpenWrt';
+      modelEl.textContent = st.detectedModel || dev.name || 'OpenWrt';
     }
 
-    if (ROUTER_CONFIG.showAdminLink) {
+    if (dev.showAdminLink) {
       glLink.style.display = '';
-      glLink.textContent = `${(ROUTER_CONFIG.adminLabel || '管理后台').trim()} ↗`;
-      glLink.href = safeHttpUrl(ROUTER_CONFIG.adminUrl) || `http://${ROUTER_HOST}/`;
+      glLink.textContent = `${(dev.adminLabel || '管理后台').trim()} ↗`;
+      glLink.href = safeHttpUrl(dev.adminUrl) || `http://${ROUTER_HOST}/`;
     } else {
       glLink.style.display = 'none';
     }
 
-    luciLink.href = safeHttpUrl(ROUTER_CONFIG.luciUrl) || `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/luci/`;
+    luciLink.href = safeHttpUrl(dev.luciUrl) || `http://${ROUTER_HOST}:${getUhttpdPort(dev)}/cgi-bin/luci/`;
     zashLink.href = `${getClashApiBase()}/ui/zashboard/`;
+    renderDeviceDots();
+    resetAutoSwitchTimer();
   }
   applyRouterConfig();
 
@@ -345,16 +457,22 @@
       renderBookmarks();
     },
     getRouterConfig: () => ROUTER_CONFIG,
+    getDevices,
+    getActiveDeviceIndex: () => activeDeviceIdx,
+    setActiveDeviceIndex: (idx) => switchDevice(idx, true),
     getClashApiBase,
     saveRouterConfig: (cfg) => {
       ROUTER_CONFIG = Object.assign({}, DEFAULT_ROUTER_CONFIG, cfg);
       localStorage.setItem('nav_router_config', JSON.stringify(ROUTER_CONFIG));
+      const list = getDevices();
+      if (activeDeviceIdx >= list.length) activeDeviceIdx = Math.max(0, list.length - 1);
       applyRouterConfig();
+      renderActiveDeviceData();
       fetchOpenWrt();
       fetchClashStatus();
       window.dispatchEvent(new CustomEvent('clash:config-updated'));
     },
-    getDetectedModel: () => detectedRouterModel
+    getDetectedModel: () => getDeviceState(getActiveDevice().id).detectedModel
   };
 
   // 策略组折叠开关
@@ -430,16 +548,13 @@
     }
   }
 
-  // 1. 拉取设备实时状态 + CPU/温度趋势图
-  const OW_SPARK_MAX = 24;
-  const cpuHistory = new Array(OW_SPARK_MAX).fill(0);
-  const tempHistory = new Array(OW_SPARK_MAX).fill(0);
-  function updateOwSparkline() {
+  // 1. 拉取多设备实时状态 + CPU/温度趋势图 + 卡片叠放切换
+  function updateOwSparkline(cpuArr, tempArr) {
     const cpuEl = document.getElementById('owSparkCpu');
     const tempEl = document.getElementById('owSparkTemp');
     if (!cpuEl || !tempEl) return;
-    const cpuC = buildCardCurve(cpuHistory, 100);
-    const tempC = buildCardCurve(tempHistory, 100);
+    const cpuC = buildCardCurve(cpuArr, 100);
+    const tempC = buildCardCurve(tempArr, 100);
     cpuEl.setAttribute('d', cpuC.line);
     document.getElementById('owSparkCpuArea')?.setAttribute('d', cpuC.area);
     tempEl.setAttribute('d', tempC.line);
@@ -452,52 +567,114 @@
     );
   }
 
+  function renderActiveDeviceData() {
+    const dev = getActiveDevice();
+    const st = getDeviceState(dev.id);
+    const dot = document.getElementById('owDot');
+    if (dot) {
+      dot.className = st.online === true ? 'dot online' : st.online === false ? 'dot offline' : 'dot';
+    }
+    const d = st.data;
+    if (!d) {
+      document.getElementById('owUptime').textContent = '--';
+      document.getElementById('owKernel').textContent = '--';
+      document.getElementById('owLoad').textContent = '--';
+      document.getElementById('owCpuText').textContent = '--';
+      document.getElementById('owCpuBar').style.width = '0%';
+      document.getElementById('owCpuBar').className = 'bar-fill';
+      document.getElementById('owMemText').textContent = '--';
+      document.getElementById('owMemBar').style.width = '0%';
+      document.getElementById('owMemBar').className = 'bar-fill';
+      document.getElementById('owSwapText').textContent = '--';
+      document.getElementById('owSwapBar').style.width = '0%';
+      ['err1m', 'err60m', 'err24h'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.textContent = '--'; el.className = ''; }
+      });
+      updateOwSparkline(st.cpuHistory, st.tempHistory);
+      return;
+    }
+
+    document.getElementById('owUptime').textContent = '运行 ' + formatUptime(d.uptime);
+    document.getElementById('owKernel').textContent = d.kernel || '--';
+    document.getElementById('owLoad').textContent = d.load;
+
+    const tempStr = d.temp > 0 ? ` / ${d.temp}°C` : '';
+    document.getElementById('owCpuText').textContent = `${d.cpu}%${tempStr}`;
+    const cpuBar = document.getElementById('owCpuBar');
+    cpuBar.style.width = d.cpu + '%';
+    cpuBar.className = 'bar-fill' + (d.cpu > 85 ? ' danger' : d.cpu > 65 ? ' warn' : '');
+
+    const memUsed = d.memTotal - d.memAvail;
+    const memPct = d.memTotal > 0 ? Math.round((memUsed / d.memTotal) * 100) : 0;
+    document.getElementById('owMemText').textContent =
+      `${(memUsed / 1024).toFixed(0)} / ${(d.memTotal / 1024).toFixed(0)} MiB (${memPct}%)`;
+    const memBar = document.getElementById('owMemBar');
+    memBar.style.width = memPct + '%';
+    memBar.className = 'bar-fill' + (memPct > 85 ? ' danger' : memPct > 70 ? ' warn' : '');
+
+    const swapUsed = d.swapTotal - d.swapFree;
+    const swapPct = d.swapTotal > 0 ? Math.round((swapUsed / d.swapTotal) * 100) : 0;
+    document.getElementById('owSwapText').textContent =
+      d.swapTotal > 0 ? `${(swapUsed / 1024).toFixed(0)} / ${(d.swapTotal / 1024).toFixed(0)} MiB (${swapPct}%)` : '未启用';
+    document.getElementById('owSwapBar').style.width = swapPct + '%';
+
+    setErrBadge('err1m', d.err1m);
+    setErrBadge('err60m', d.err60m);
+    setErrBadge('err24h', d.err24h);
+
+    updateOwSparkline(st.cpuHistory, st.tempHistory);
+  }
+
   async function fetchOpenWrt() {
     if (ROUTER_CONFIG.showRouterCard === false) return;
-    const dot = document.getElementById('owDot');
-    try {
-      const res = await fetch(getSysinfoUrl());
-      if (!res.ok) throw new Error();
-      const d = await res.json();
-      dot.className = 'dot online';
-      if (d.model) {
-        detectedRouterModel = d.model;
-        applyRouterConfig();
+    const list = getDevices();
+    await Promise.allSettled(list.map(async (dev) => {
+      const st = getDeviceState(dev.id);
+      try {
+        const res = await fetch(getDeviceSysinfoUrl(dev));
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        st.online = true;
+        st.data = d;
+        if (d.model) st.detectedModel = d.model;
+        st.cpuHistory.push(Number(d.cpu) || 0); st.cpuHistory.shift();
+        st.tempHistory.push(Number(d.temp) || 0); st.tempHistory.shift();
+      } catch {
+        st.online = false;
       }
-      document.getElementById('owUptime').textContent = '运行 ' + formatUptime(d.uptime);
-      document.getElementById('owKernel').textContent = d.kernel || '--';
-      document.getElementById('owLoad').textContent = d.load;
+    }));
+    applyRouterConfig();
+    renderActiveDeviceData();
+  }
 
-      const tempStr = d.temp > 0 ? ` / ${d.temp}°C` : '';
-      document.getElementById('owCpuText').textContent = `${d.cpu}%${tempStr}`;
-      const cpuBar = document.getElementById('owCpuBar');
-      cpuBar.style.width = d.cpu + '%';
-      cpuBar.className = 'bar-fill' + (d.cpu > 85 ? ' danger' : d.cpu > 65 ? ' warn' : '');
-
-      const memUsed = d.memTotal - d.memAvail;
-      const memPct = d.memTotal > 0 ? Math.round((memUsed / d.memTotal) * 100) : 0;
-      document.getElementById('owMemText').textContent =
-        `${(memUsed / 1024).toFixed(0)} / ${(d.memTotal / 1024).toFixed(0)} MiB (${memPct}%)`;
-      const memBar = document.getElementById('owMemBar');
-      memBar.style.width = memPct + '%';
-      memBar.className = 'bar-fill' + (memPct > 85 ? ' danger' : memPct > 70 ? ' warn' : '');
-
-      const swapUsed = d.swapTotal - d.swapFree;
-      const swapPct = d.swapTotal > 0 ? Math.round((swapUsed / d.swapTotal) * 100) : 0;
-      document.getElementById('owSwapText').textContent =
-        d.swapTotal > 0 ? `${(swapUsed / 1024).toFixed(0)} / ${(d.swapTotal / 1024).toFixed(0)} MiB (${swapPct}%)` : '未启用';
-      document.getElementById('owSwapBar').style.width = swapPct + '%';
-
-      setErrBadge('err1m', d.err1m);
-      setErrBadge('err60m', d.err60m);
-      setErrBadge('err24h', d.err24h);
-
-      cpuHistory.push(Number(d.cpu) || 0); cpuHistory.shift();
-      tempHistory.push(Number(d.temp) || 0); tempHistory.shift();
-      updateOwSparkline();
-    } catch {
-      dot.className = 'dot offline';
-    }
+  // 硬件卡片左右按钮、底部圆点、悬停暂停与移动端手势切换
+  document.getElementById('devicePrevBtn')?.addEventListener('click', () => switchDevice(activeDeviceIdx - 1, true));
+  document.getElementById('deviceNextBtn')?.addEventListener('click', () => switchDevice(activeDeviceIdx + 1, true));
+  document.getElementById('deviceDots')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-dev-idx]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.devIdx);
+    if (!Number.isNaN(idx) && idx !== activeDeviceIdx) switchDevice(idx, true);
+  });
+  const routerPanelEl = document.getElementById('routerPanel');
+  if (routerPanelEl) {
+    routerPanelEl.addEventListener('mouseenter', () => { routerPanelHovered = true; });
+    routerPanelEl.addEventListener('mouseleave', () => { routerPanelHovered = false; });
+    let touchStartX = 0, touchStartY = 0;
+    routerPanelEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    routerPanelEl.addEventListener('touchend', (e) => {
+      if (getDevices().length <= 1 || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        switchDevice(activeDeviceIdx + (dx < 0 ? 1 : -1), true);
+      }
+    }, { passive: true });
   }
 
   // 2. 拉取代理内核状态 + 实时速率曲线 + 模式切换

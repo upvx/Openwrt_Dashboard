@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.1.3';
+  const APP_VERSION = '2.2.0';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -654,9 +654,17 @@
   }
 
   // --- 3. 代理内核与设备 Tab ---
+  let editingDeviceIdx = 0;
+
   function renderRouterTab(body) {
     const cfg = window.NavApp.getRouterConfig();
+    const devices = window.NavApp.getDevices();
+    if (editingDeviceIdx >= devices.length || editingDeviceIdx < 0) {
+      editingDeviceIdx = Math.min(window.NavApp.getActiveDeviceIndex(), devices.length - 1);
+    }
+    const curDev = devices[editingDeviceIdx] || devices[0];
     const detected = window.NavApp.getDetectedModel();
+    const autoSec = Number(cfg.deviceAutoSwitchSec) || 0;
 
     body.innerHTML = `
       <div class="s-group">
@@ -680,79 +688,150 @@
       </div>
 
       <div class="s-group">
-        <div class="s-group-title">右侧设备型号预设</div>
+        <div class="s-group-title">右侧硬件设备卡片（支持多设备叠放切换）</div>
         <div class="s-group-desc">
-          支持自动识别 OpenWrt 路由器或本机电脑${detected ? `（当前检测到：${esc(detected)}）` : ''}。注：浏览器扩展无法直接读取本机硬件，如需监控本机电脑请运行仓库自带的 <code>python local-server.py</code> 并选择「本机电脑」预设；不需要可关闭下方开关。
+          支持添加多台 OpenWrt 路由器、软路由或本机电脑（<code>python local-server.py</code>）${detected ? `，当前卡片检测到：${esc(detected)}` : ''}。添加多台设备后，卡片下方将显示白色圆点指示器，鼠标移至卡片左右边缘或滑动即可切换。
         </div>
         <label class="s-switch-row">
           <span>显示右侧设备状态监控卡片</span>
           <input type="checkbox" id="rtShowCard" ${cfg.showRouterCard !== false ? 'checked' : ''} />
         </label>
-        <div class="s-chips" id="routerPresets">
-          ${ROUTER_PRESETS.map(p => `
-            <button class="s-chip ${(cfg.mode === p.mode && (p.mode === 'auto' || cfg.name === p.name)) ? 'active' : ''}" data-preset="${p.id}" type="button">${esc(p.label)}</button>
-          `).join('')}
-        </div>
-      </div>
-
-      <div class="s-group">
-        <div class="s-group-title">详细配置</div>
-        <div class="s-form-grid">
+        <div class="s-form-grid" style="margin-top:8px;">
           <div class="s-field">
-            <label class="s-label">型号显示方式</label>
-            <select class="s-select" id="rtMode">
-              <option value="auto" ${cfg.mode === 'auto' ? 'selected' : ''}>自动识别（优先读取系统型号）</option>
-              <option value="custom" ${cfg.mode === 'custom' ? 'selected' : ''}>自定义名称</option>
+            <label class="s-label">多设备自动切换间隔（悬停时暂停）</label>
+            <select class="s-select" id="rtAutoSwitch">
+              <option value="0" ${autoSec === 0 ? 'selected' : ''}>关闭（仅手动切换）</option>
+              <option value="5" ${autoSec === 5 ? 'selected' : ''}>每 5 秒</option>
+              <option value="10" ${autoSec === 10 ? 'selected' : ''}>每 10 秒</option>
+              <option value="15" ${autoSec === 15 ? 'selected' : ''}>每 15 秒</option>
+              <option value="30" ${autoSec === 30 ? 'selected' : ''}>每 30 秒</option>
+              <option value="60" ${autoSec === 60 ? 'selected' : ''}>每 60 秒</option>
             </select>
-          </div>
-          <div class="s-field">
-            <label class="s-label">设备显示名称</label>
-            <input class="s-input" id="rtName" placeholder="例如：OpenWrt / MT3600BE / My PC" value="${esc(cfg.name)}" />
-          </div>
-          <div class="s-field">
-            <label class="s-label">uhttpd / sysinfo 端口</label>
-            <input class="s-input" id="rtUhttpdPort" type="number" value="${esc(cfg.uhttpdPort)}" />
           </div>
           <div class="s-field">
             <label class="s-label">代理 API 默认端口</label>
             <input class="s-input" id="rtClashPort" type="number" value="${esc(cfg.clashPort)}" />
           </div>
+        </div>
+
+        <div class="s-label" style="margin-top:12px;">已添加的设备（点击选择要编辑的设备）</div>
+        <div class="s-chips" id="deviceListChips">
+          ${devices.map((d, i) => `
+            <button class="s-chip ${i === editingDeviceIdx ? 'active' : ''}" data-dev-idx="${i}" type="button">${esc(d.name || `设备 ${i + 1}`)}</button>
+          `).join('')}
+          <button class="s-chip" id="rtAddDeviceBtn" type="button" style="border-style:dashed;">+ 添加设备</button>
+        </div>
+
+        <div class="s-label" style="margin-top:10px;">快捷套用预设到当前设备</div>
+        <div class="s-chips" id="routerPresets">
+          ${ROUTER_PRESETS.map(p => `
+            <button class="s-chip ${(curDev.mode === p.mode && (p.mode === 'auto' || curDev.name === p.name)) ? 'active' : ''}" data-preset="${p.id}" type="button">${esc(p.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">当前设备详细配置（${esc(curDev.name || `设备 ${editingDeviceIdx + 1}`)}）</div>
+        <div class="s-form-grid">
+          <div class="s-field">
+            <label class="s-label">型号显示方式</label>
+            <select class="s-select" id="rtMode">
+              <option value="auto" ${curDev.mode === 'auto' ? 'selected' : ''}>自动识别（优先读取系统型号）</option>
+              <option value="custom" ${curDev.mode === 'custom' ? 'selected' : ''}>自定义名称</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label">设备显示名称</label>
+            <input class="s-input" id="rtName" placeholder="例如：OpenWrt / MT3600BE / My PC" value="${esc(curDev.name)}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">sysinfo 接口地址（留空自动适配当前主机）</label>
+            <input class="s-input" id="rtSysinfoUrl" placeholder="例如：http://192.168.8.1:8080/cgi-bin/sysinfo" value="${esc(curDev.sysinfoUrl || '')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">uhttpd / sysinfo 端口</label>
+            <input class="s-input" id="rtUhttpdPort" type="number" value="${esc(curDev.uhttpdPort)}" />
+          </div>
           <div class="s-field full">
             <label class="s-switch-row">
               <span>显示额外管理入口按钮（如 GL.iNet / iStoreOS）</span>
-              <input type="checkbox" id="rtShowAdmin" ${cfg.showAdminLink ? 'checked' : ''} />
+              <input type="checkbox" id="rtShowAdmin" ${curDev.showAdminLink ? 'checked' : ''} />
             </label>
           </div>
           <div class="s-field">
             <label class="s-label">额外管理入口名称</label>
-            <input class="s-input" id="rtAdminLabel" placeholder="例如：GL.iNet / 管理后台" value="${esc(cfg.adminLabel)}" />
+            <input class="s-input" id="rtAdminLabel" placeholder="例如：GL.iNet / 管理后台" value="${esc(curDev.adminLabel)}" />
           </div>
           <div class="s-field">
             <label class="s-label">额外管理入口网址（留空默认 http://路由IP/）</label>
-            <input class="s-input" id="rtAdminUrl" placeholder="留空自动适配当前主机" value="${esc(cfg.adminUrl)}" />
+            <input class="s-input" id="rtAdminUrl" placeholder="留空自动适配当前主机" value="${esc(curDev.adminUrl)}" />
           </div>
           <div class="s-field full">
             <label class="s-label">LuCI 入口网址（留空默认 http://路由IP:端口/cgi-bin/luci/）</label>
-            <input class="s-input" id="rtLuciUrl" placeholder="留空自动适配" value="${esc(cfg.luciUrl)}" />
+            <input class="s-input" id="rtLuciUrl" placeholder="留空自动适配" value="${esc(curDev.luciUrl)}" />
           </div>
         </div>
         <div class="s-btn-row">
           <button class="s-btn primary" id="rtSaveBtn" type="button">保存配置</button>
+          ${devices.length > 1 ? `<button class="s-btn danger" id="rtDelDeviceBtn" type="button">删除此设备</button>` : ''}
         </div>
       </div>
     `;
+
+    function saveWithDevices(nextDevices, extraCfg = {}) {
+      const primary = nextDevices[0];
+      window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
+        mode: primary.mode,
+        name: primary.name,
+        sysinfoUrl: primary.sysinfoUrl,
+        uhttpdPort: primary.uhttpdPort,
+        showAdminLink: primary.showAdminLink,
+        adminLabel: primary.adminLabel,
+        adminUrl: primary.adminUrl,
+        luciUrl: primary.luciUrl,
+        devices: nextDevices
+      }, extraCfg));
+    }
 
     document.getElementById('proxyPresets').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-proxy]');
       if (!btn) return;
       const p = PROXY_PRESETS.find(x => x.id === btn.dataset.proxy);
       if (!p) return;
-      window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
+      saveWithDevices(devices, {
         proxyName: p.proxyName,
         clashApiUrl: p.clashApiUrl,
         clashPort: p.clashPort
-      }));
+      });
       toast(`已切换为 ${p.label}`);
+      renderBody();
+    });
+
+    document.getElementById('deviceListChips').addEventListener('click', (e) => {
+      const addBtn = e.target.closest('#rtAddDeviceBtn');
+      if (addBtn) {
+        const nextDevices = devices.concat([{
+          id: `dev_${Date.now()}`,
+          mode: 'custom',
+          name: `设备 ${devices.length + 1}`,
+          sysinfoUrl: '',
+          uhttpdPort: 8080,
+          showAdminLink: false,
+          adminLabel: '管理后台',
+          adminUrl: '',
+          luciUrl: ''
+        }]);
+        editingDeviceIdx = nextDevices.length - 1;
+        saveWithDevices(nextDevices, { showRouterCard: true });
+        window.NavApp.setActiveDeviceIndex(editingDeviceIdx);
+        toast('已添加新设备，请填写接口地址并保存');
+        renderBody();
+        return;
+      }
+      const btn = e.target.closest('button[data-dev-idx]');
+      if (!btn) return;
+      editingDeviceIdx = Number(btn.dataset.devIdx) || 0;
+      window.NavApp.setActiveDeviceIndex(editingDeviceIdx);
       renderBody();
     });
 
@@ -761,31 +840,49 @@
       if (!btn) return;
       const p = ROUTER_PRESETS.find(x => x.id === btn.dataset.preset);
       if (!p) return;
-      window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
+      const nextDevices = devices.slice();
+      nextDevices[editingDeviceIdx] = Object.assign({}, curDev, {
         mode: p.mode,
         name: p.name,
-        sysinfoUrl: p.sysinfoUrl !== undefined ? p.sysinfoUrl : (cfg.sysinfoUrl || ''),
-        showRouterCard: p.showRouterCard !== undefined ? p.showRouterCard : true,
+        sysinfoUrl: p.sysinfoUrl !== undefined ? p.sysinfoUrl : (curDev.sysinfoUrl || ''),
         showAdminLink: p.showAdminLink,
         adminLabel: p.adminLabel
-      }));
-      toast(`已切换为 ${p.label}`);
+      });
+      saveWithDevices(nextDevices, {
+        showRouterCard: p.showRouterCard !== undefined ? p.showRouterCard : true
+      });
+      toast(`已为当前设备套用 ${p.label}`);
+      renderBody();
+    });
+
+    document.getElementById('rtDelDeviceBtn')?.addEventListener('click', () => {
+      if (devices.length <= 1) return;
+      const nextDevices = devices.filter((_, i) => i !== editingDeviceIdx);
+      editingDeviceIdx = Math.max(0, editingDeviceIdx - 1);
+      saveWithDevices(nextDevices);
+      window.NavApp.setActiveDeviceIndex(editingDeviceIdx);
+      toast('已删除设备');
       renderBody();
     });
 
     document.getElementById('rtSaveBtn').addEventListener('click', () => {
-      window.NavApp.saveRouterConfig({
-        proxyName: document.getElementById('rtProxyName').value.trim() || 'OpenClash',
-        clashApiUrl: document.getElementById('rtClashApiUrl').value.trim(),
-        showRouterCard: document.getElementById('rtShowCard').checked,
+      const nextDevices = devices.slice();
+      nextDevices[editingDeviceIdx] = Object.assign({}, curDev, {
         mode: document.getElementById('rtMode').value,
         name: document.getElementById('rtName').value.trim() || 'OpenWrt',
+        sysinfoUrl: document.getElementById('rtSysinfoUrl').value.trim(),
         uhttpdPort: Number(document.getElementById('rtUhttpdPort').value) || 8080,
-        clashPort: Number(document.getElementById('rtClashPort').value) || 9090,
         showAdminLink: document.getElementById('rtShowAdmin').checked,
         adminLabel: document.getElementById('rtAdminLabel').value.trim() || '管理后台',
         adminUrl: document.getElementById('rtAdminUrl').value.trim(),
         luciUrl: document.getElementById('rtLuciUrl').value.trim()
+      });
+      saveWithDevices(nextDevices, {
+        proxyName: document.getElementById('rtProxyName').value.trim() || 'OpenClash',
+        clashApiUrl: document.getElementById('rtClashApiUrl').value.trim(),
+        showRouterCard: document.getElementById('rtShowCard').checked,
+        clashPort: Number(document.getElementById('rtClashPort').value) || 9090,
+        deviceAutoSwitchSec: Number(document.getElementById('rtAutoSwitch').value) || 0
       });
       toast('内核与设备配置已保存');
       renderBody();
@@ -1193,6 +1290,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>多硬件设备 iOS 叠放卡片</strong>：支持添加多台 OpenWrt 路由器、软路由或本机电脑，卡片下方显示白色分页圆点，鼠标移至卡片左右边缘显示极简毛玻璃切换按钮，支持移动端滑动手势与自定义定时自动轮播（悬停暂停）。</li>
           <li><strong>双曲线趋势图正圆锚点优化</strong>：修复 OpenClash 与设备卡片趋势图圆点在宽屏下被拉伸为椭圆的问题，新增上传速率与温度实时圆点，并在两点重合时自动智能错开与描边分层。</li>
           <li><strong>行情与趋势图全面升级</strong>：折线升级为二次贝塞尔平滑曲线 + 底部渐变面积填充 + 末端实时水波扩散圆点动画，并修复偶发超时压扁正常延迟曲线的问题。</li>
           <li><strong>常用站点分组与拖拽排序</strong>：支持自定义分组（如 常用网站 / 内网服务 / AI 工具）与按住 <code>⋮⋮</code> 拖拽排序，同时修复更新检测缓存比对问题。</li>
