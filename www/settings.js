@@ -1060,7 +1060,10 @@
     try {
       if (!force) {
         const cached = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || 'null');
-        if (cached && Date.now() - cached.ts < 6 * 3600 * 1000) return cached;
+        if (cached && Date.now() - cached.ts < 6 * 3600 * 1000) {
+          cached.hasNew = compareVer(cached.tag, APP_VERSION) > 0;
+          return cached;
+        }
       }
       const res = await fetch('https://api.github.com/repos/upvx/Shihatsu_Dash/releases/latest', {
         headers: { Accept: 'application/vnd.github+json' }
@@ -1083,7 +1086,10 @@
   function renderAboutTab(body) {
     const autoCheck = localStorage.getItem(UPDATE_AUTO_KEY) !== 'false';
     let cachedUpdate = null;
-    try { cachedUpdate = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || 'null'); } catch {}
+    try {
+      cachedUpdate = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || 'null');
+      if (cachedUpdate) cachedUpdate.hasNew = compareVer(cachedUpdate.tag, APP_VERSION) > 0;
+    } catch {}
 
     body.innerHTML = `
       <div class="s-group">
