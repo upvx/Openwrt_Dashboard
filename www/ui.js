@@ -570,13 +570,39 @@
     });
   }
 
+  const AUTO_PING_KEY = 'nav_auto_ping_min';
+  let autoPingTimer = null;
+
+  function getAutoPingMin() {
+    const v = Number(localStorage.getItem(AUTO_PING_KEY));
+    return [3, 5, 10].includes(v) ? v : 0;
+  }
+
+  function setupAutoPing() {
+    clearInterval(autoPingTimer);
+    autoPingTimer = null;
+    const mins = getAutoPingMin();
+    if (mins > 0) {
+      autoPingTimer = setInterval(() => {
+        if (!document.hidden) pingActiveNodes(true);
+      }, mins * 60 * 1000);
+    }
+  }
+
   window.NodeTicker = {
     isEnabled: isTickerEnabled,
     setEnabled: (val) => {
       localStorage.setItem(TICKER_KEY, val ? 'true' : 'false');
       renderNodeTicker();
+    },
+    getAutoPingMin,
+    setAutoPingMin: (mins) => {
+      const v = [3, 5, 10].includes(Number(mins)) ? Number(mins) : 0;
+      localStorage.setItem(AUTO_PING_KEY, String(v));
+      setupAutoPing();
     }
   };
 
+  setupAutoPing();
   loadPolicies();
 })();

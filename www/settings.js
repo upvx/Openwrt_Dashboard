@@ -28,6 +28,21 @@
     { id: 'sun', label: '晴朗微光' }
   ];
 
+  const WORLD_CLOCK_PRESETS = [
+    { label: '东京', tz: 'Asia/Tokyo' },
+    { label: '首尔', tz: 'Asia/Seoul' },
+    { label: '新加坡', tz: 'Asia/Singapore' },
+    { label: '悉尼', tz: 'Australia/Sydney' },
+    { label: '迪拜', tz: 'Asia/Dubai' },
+    { label: '莫斯科', tz: 'Europe/Moscow' },
+    { label: '法兰克福', tz: 'Europe/Berlin' },
+    { label: '巴黎', tz: 'Europe/Paris' },
+    { label: '伦敦', tz: 'Europe/London' },
+    { label: '纽约', tz: 'America/New_York' },
+    { label: '洛杉矶', tz: 'America/Los_Angeles' },
+    { label: '温哥华', tz: 'America/Vancouver' }
+  ];
+
   // --- IndexedDB 存储本地上传的壁纸（支持高清大图，不占 localStorage 配额） ---
   const IDB_NAME = 'openwrt_nav_db';
   const IDB_STORE = 'assets';
@@ -716,9 +731,35 @@
           `).join('')}
         </div>
         <label class="s-switch-row" style="margin-top:4px;">
-          <span>显示顶部股票风格节点延迟行情条</span>
+          <span>显示顶部股票风格节点延迟行情条与快讯</span>
           <input type="checkbox" id="tickerToggle" ${window.NodeTicker?.isEnabled() !== false ? 'checked' : ''} />
         </label>
+        <div class="s-field" style="margin-top:2px;">
+          <label class="s-label">活跃节点定时轻测速（仅前台可见时触发，极低流量）</label>
+          <select class="s-select" id="autoPingSelect">
+            <option value="0" ${(window.NodeTicker?.getAutoPingMin?.() || 0) === 0 ? 'selected' : ''}>关闭（默认，手动点击刷新）</option>
+            <option value="3" ${window.NodeTicker?.getAutoPingMin?.() === 3 ? 'selected' : ''}>每 3 分钟自动轻测速</option>
+            <option value="5" ${window.NodeTicker?.getAutoPingMin?.() === 5 ? 'selected' : ''}>每 5 分钟自动轻测速</option>
+            <option value="10" ${window.NodeTicker?.getAutoPingMin?.() === 10 ? 'selected' : ''}>每 10 分钟自动轻测速</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">世界时间城市</div>
+          <button class="s-mini-btn" id="wcResetBtn" type="button">恢复默认</button>
+        </div>
+        <div class="s-group-desc">点击标签可开启或关闭对应城市（全部取消则隐藏世界时间行）。</div>
+        <div class="s-chips" id="wcChips">
+          ${(() => {
+            const curZones = window.WorldClocks ? window.WorldClocks.getZones() : [];
+            const curTzs = new Set(curZones.map(z => z.tz));
+            return WORLD_CLOCK_PRESETS.map(p => `
+              <button class="s-chip ${curTzs.has(p.tz) ? 'active' : ''}" data-tz="${p.tz}" data-label="${esc(p.label)}" type="button">${esc(p.label)}</button>
+            `).join('');
+          })()}
+        </div>
       </div>
 
       <div class="s-group">
@@ -848,9 +889,38 @@
       }
     });
 
+    document.getElementById('autoPingSelect')?.addEventListener('change', (e) => {
+      if (window.NodeTicker?.setAutoPingMin) {
+        const mins = Number(e.target.value);
+        window.NodeTicker.setAutoPingMin(mins);
+        toast(mins > 0 ? `已开启每 ${mins} 分钟定时轻测速` : '已关闭定时轻测速');
+      }
+    });
+
+    document.getElementById('wcChips')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tz]');
+      if (!btn || !window.WorldClocks) return;
+      const tz = btn.dataset.tz;
+      const label = btn.dataset.label;
+      const cur = window.WorldClocks.getZones().slice();
+      const idx = cur.findIndex(z => z.tz === tz);
+      if (idx >= 0) cur.splice(idx, 1);
+      else cur.push({ label, tz });
+      window.WorldClocks.saveZones(cur);
+      renderBody();
+    });
+
+    document.getElementById('wcResetBtn')?.addEventListener('click', () => {
+      if (!window.WorldClocks) return;
+      window.WorldClocks.saveZones(window.WorldClocks.DEFAULT_ZONES.slice());
+      toast('已恢复默认世界时间');
+      renderBody();
+    });
+
     const BACKUP_KEYS = [
       'nav_engines', 'nav_engine', 'nav_bookmarks', 'nav_router_config',
-      'nav_oc_cards', 'nav_wallpaper_config', 'nav_weather_fx', 'nav_weather_city'
+      'nav_oc_cards', 'nav_wallpaper_config', 'nav_weather_fx', 'nav_weather_city',
+      'nav_world_clocks', 'nav_ticker_enabled', 'nav_auto_ping_min'
     ];
     document.getElementById('cfgExportBtn').addEventListener('click', () => {
       const payload = { version: 1, exportedAt: new Date().toISOString(), data: {} };

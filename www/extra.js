@@ -1,10 +1,21 @@
 ﻿(function () {
-  const WORLD_ZONES = [
+  const DEFAULT_WORLD_ZONES = [
     { label: '东京', tz: 'Asia/Tokyo' },
     { label: '洛杉矶', tz: 'America/Los_Angeles' },
     { label: '纽约', tz: 'America/New_York' },
     { label: '伦敦', tz: 'Europe/London' }
   ];
+  const WC_KEY = 'nav_world_clocks';
+  let WORLD_ZONES = (function () {
+    try {
+      const raw = localStorage.getItem(WC_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return DEFAULT_WORLD_ZONES.slice();
+  })();
 
   const svg = (inner) =>
     `<svg class="w-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -76,6 +87,11 @@
     document.getElementById('extDate').textContent =
       now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
 
+    if (!WORLD_ZONES.length) {
+      wcRow.style.display = 'none';
+      return;
+    }
+    wcRow.style.display = '';
     wcRow.innerHTML = WORLD_ZONES.map(z => {
       const t = new Intl.DateTimeFormat('zh-CN', {
         timeZone: z.tz, hour: '2-digit', minute: '2-digit', hour12: false
@@ -87,6 +103,16 @@
   }
   tickAllClocks();
   setInterval(tickAllClocks, 1000);
+
+  window.WorldClocks = {
+    DEFAULT_ZONES: DEFAULT_WORLD_ZONES,
+    getZones: () => WORLD_ZONES,
+    saveZones: (list) => {
+      WORLD_ZONES = Array.isArray(list) ? list : DEFAULT_WORLD_ZONES.slice();
+      localStorage.setItem(WC_KEY, JSON.stringify(WORLD_ZONES));
+      tickAllClocks();
+    }
+  };
 
   function parseWmo(code) {
     if (code === 0) return [W_ICONS.sun, '晴'];
