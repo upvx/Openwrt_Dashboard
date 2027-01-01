@@ -556,9 +556,20 @@
 
     function getUhttpdPort() { return Number(ROUTER_CONFIG.uhttpdPort) || 8080; }
     function getClashPort() { return Number(ROUTER_CONFIG.clashPort) || 9090; }
+    function safeHttpUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s);
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+      } catch {
+        return '';
+      }
+    }
+
     function getClashApiBase() {
-      const custom = (ROUTER_CONFIG.clashApiUrl || '').trim().replace(/\/+$/, '');
-      if (custom) return custom;
+      const custom = safeHttpUrl((ROUTER_CONFIG.clashApiUrl || '').trim().replace(/\/+$/, ''));
+      if (custom) return custom.replace(/\/+$/, '');
       return `http://${ROUTER_HOST}:${getClashPort()}`;
     }
     function getSysinfoUrl() {
@@ -594,12 +605,12 @@
       if (ROUTER_CONFIG.showAdminLink) {
         glLink.style.display = '';
         glLink.textContent = `${(ROUTER_CONFIG.adminLabel || '管理后台').trim()} ↗`;
-        glLink.href = (ROUTER_CONFIG.adminUrl || '').trim() || `http://${ROUTER_HOST}/`;
+        glLink.href = safeHttpUrl(ROUTER_CONFIG.adminUrl) || `http://${ROUTER_HOST}/`;
       } else {
         glLink.style.display = 'none';
       }
 
-      luciLink.href = (ROUTER_CONFIG.luciUrl || '').trim() || `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/luci/`;
+      luciLink.href = safeHttpUrl(ROUTER_CONFIG.luciUrl) || `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/luci/`;
       zashLink.href = `${getClashApiBase()}/ui/zashboard/`;
     }
     applyRouterConfig();
@@ -621,12 +632,15 @@
         return;
       }
       BOOKMARKS.forEach(item => {
+        const href = safeHttpUrl(item.url);
+        if (!href) return;
         const a = document.createElement('a');
         a.className = 'glass bm-card';
-        a.href = item.url;
+        a.href = href;
         a.target = '_blank';
-        const domain = item.domain || extractDomain(item.url);
-        const iconUrl = (item.icon || '').trim() || (domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128` : '');
+        a.rel = 'noopener noreferrer';
+        const domain = item.domain || extractDomain(href);
+        const iconUrl = safeHttpUrl(item.icon) || (domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128` : '');
         const initial = escapeHtml((item.name || '?')[0]);
         a.innerHTML = `
           <div class="bm-icon">
@@ -723,7 +737,8 @@
       e.preventDefault();
       const q = searchInput.value.trim();
       const target = ENGINE_LIST.find(item => item.id === currentEngine);
-      if (q && target) window.open(target.url + encodeURIComponent(q), '_blank');
+      const base = target ? safeHttpUrl(target.url) : '';
+      if (q && base) window.open(base + encodeURIComponent(q), '_blank', 'noopener');
     });
 
     const OC_METRICS = [

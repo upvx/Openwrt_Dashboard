@@ -867,8 +867,8 @@
 
     document.getElementById('wpApplyUrlBtn').addEventListener('click', async () => {
       const url = document.getElementById('wpUrlInput').value.trim();
-      if (!url) {
-        toast('请输入有效的图片网址');
+      if (!/^https?:\/\//i.test(url)) {
+        toast('请输入以 http:// 或 https:// 开头的有效图片网址');
         return;
       }
       const next = getWpConfig();

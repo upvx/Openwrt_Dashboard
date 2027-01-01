@@ -70,6 +70,12 @@ python local-server.py
 2. 在 **Mihomo / Clash Verge / Sparkle / FlClash** 客户端中开启 **外部控制（External Controller）**（如 `127.0.0.1:9090` 或 `127.0.0.1:9097`）。
 3. 点击页面右上角圆形设置图标 → **「内核与设备」**，一键选择 `Mihomo / Clash Verge`、`Sparkle` 或 `FlClash` 预设（或手动填写外部控制 API 地址与密钥），左侧卡片名称、实时速率、节点行情条与策略组即可立即生效；如果不需要右侧本机硬件卡片，也可在此处一键隐藏。
 
+## 🔒 安全提示（局域网与远程访问）
+
+- 本项目默认面向**家庭局域网 / 本机环境**设计，**切勿**将路由器的 `18080`（面板）、`8080`（uhttpd / LuCI）或 `9090`（OpenClash / Mihomo API）端口直接端口转发到公网。
+- 如需出门在外远程访问，推荐使用 **Tailscale / WireGuard / ZeroTier** 等加密组网方式，或通过带有身份鉴权（Basic Auth / Access）的 HTTPS 反向代理访问。
+- 前端已内置 URL 协议白名单校验（仅允许 `http://` 与 `https://`），导入第三方配置备份时可避免恶意脚本链接。
+
 ## 📄 开源协议与署名说明
 
 本项目采用 [MIT License](./LICENSE) 开源，欢迎个人自用、学习与二次开发。
