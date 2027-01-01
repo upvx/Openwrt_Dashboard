@@ -2,7 +2,7 @@
 
 专为 OpenWrt / GL.iNet / 软路由打造的**零常驻内存**个人导航与状态监控面板。采用 iOS 暗色毛玻璃风格，纯静态前端 + 轻量 Shell CGI 架构，支持桌面端与 iPhone / iPad 移动端自适应，适合内存紧张的硬路由及软路由长期部署。
 
-![OpenWrt_Dash Preview](./preview.jpeg)
+![OpenWrt_Dash Preview](./preview.png)
 
 ## ✨ 核心特性
 
