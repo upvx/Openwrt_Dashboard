@@ -5,6 +5,8 @@
 
 专为 OpenWrt / GL.iNet / 软路由以及本机代理客户端（Mihomo / Sparkle / FlClash）打造的**零常驻内存**个人导航与状态监控面板。采用 iOS 暗色毛玻璃风格，纯静态前端 + 轻量 Shell CGI 架构，支持桌面端与 iPhone / iPad 移动端自适应，适合内存紧张的硬路由及软路由长期部署。
 
+> 🌐 **在线 Demo 预览**：[https://upvx.github.io/Shihatsu_Dash/](https://upvx.github.io/Shihatsu_Dash/)（硬件监控与代理内核采用本地模拟数据，支持完整体验交互与外观设置）
+
 ![OpenWrt_Dash Preview](./preview.png)
 
 ## ✨ 核心特性

@@ -626,9 +626,82 @@
     updateOwSparkline(st.cpuHistory, st.tempHistory);
   }
 
+  const IS_DEMO_MODE = (() => {
+    try {
+      const host = location.hostname || '';
+      const params = new URLSearchParams(location.search);
+      return host === 'github.io' || host.endsWith('.github.io') || params.get('demo') === '1' || params.get('demo') === 'true';
+    } catch {
+      return false;
+    }
+  })();
+
+  const demoState = {
+    initialized: false,
+    uptime: 14 * 86400 + 6 * 3600 + 28 * 60,
+    cpu: 24,
+    temp: 48,
+    memAvail: 582000,
+    upTotal: 1460288880,
+    downTotal: 5175435264,
+    conns: 42,
+    memUsage: 68 * 1024 * 1024,
+    proxies: 42
+  };
+
+  function clampVal(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function nextDemoSysinfo(dev) {
+    demoState.uptime += 3;
+    demoState.cpu = Math.round(clampVal(demoState.cpu + (Math.random() - 0.48) * 10, 10, 56));
+    demoState.temp = Number(clampVal(demoState.temp + (Math.random() - 0.5) * 1.6, 43, 57).toFixed(1));
+    demoState.memAvail = Math.round(clampVal(demoState.memAvail + (Math.random() - 0.5) * 18000, 480000, 680000));
+    const l1 = (demoState.cpu / 100 * 1.6 + 0.08).toFixed(2);
+    const l5 = (demoState.cpu / 100 * 1.4 + 0.12).toFixed(2);
+    const l15 = (demoState.cpu / 100 * 1.2 + 0.15).toFixed(2);
+    return {
+      memTotal: 1048576,
+      memAvail: demoState.memAvail,
+      swapTotal: 262144,
+      swapFree: 248320,
+      load: `${l1} ${l5} ${l15}`,
+      uptime: demoState.uptime,
+      cpu: demoState.cpu,
+      temp: demoState.temp,
+      kernel: '6.6.86-demo',
+      model: dev?.name ? `${dev.name} · Demo` : 'GL-MT3600BE · Demo',
+      err1m: 0,
+      err60m: 0,
+      err24h: 2
+    };
+  }
+
   async function fetchOpenWrt() {
     if (ROUTER_CONFIG.showRouterCard === false) return;
     const list = getDevices();
+    if (IS_DEMO_MODE) {
+      list.forEach((dev) => {
+        const st = getDeviceState(dev.id);
+        if (!st._demoSeeded) {
+          st._demoSeeded = true;
+          for (let i = 0; i < st.cpuHistory.length; i++) {
+            st.cpuHistory[i] = Math.round(18 + Math.sin(i * 0.5) * 8 + Math.random() * 6);
+            st.tempHistory[i] = Number((47 + Math.cos(i * 0.4) * 2.5 + Math.random()).toFixed(1));
+          }
+        }
+        const d = nextDemoSysinfo(dev);
+        st.online = true;
+        st.data = d;
+        if (d.model) st.detectedModel = d.model;
+        st.cpuHistory.push(Number(d.cpu) || 0); st.cpuHistory.shift();
+        st.tempHistory.push(Number(d.temp) || 0); st.tempHistory.shift();
+      });
+      applyRouterConfig();
+      renderActiveDeviceData();
+      return;
+    }
     await Promise.allSettled(list.map(async (dev) => {
       const st = getDeviceState(dev.id);
       try {
@@ -706,6 +779,18 @@
   document.getElementById('ocMode').addEventListener('click', async () => {
     const modes = ['rule', 'global', 'direct'];
     const nextMode = modes[(modes.indexOf(currentClashMode) + 1) % modes.length];
+    if (IS_DEMO_MODE) {
+      currentClashMode = nextMode;
+      document.getElementById('ocMode').textContent = nextMode.toUpperCase();
+      const toastEl = document.querySelector('.g-toast');
+      if (toastEl) {
+        toastEl.textContent = `已切换为 ${nextMode.toUpperCase()} 模式（演示）`;
+        toastEl.classList.add('show');
+        clearTimeout(window.__modeToastTimer);
+        window.__modeToastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      }
+      return;
+    }
     const apiBase = getClashApiBase();
     const secret = getSecret();
     const headers = { ...(secret ? { Authorization: `Bearer ${secret}` } : {}), 'Content-Type': 'application/json' };
@@ -729,11 +814,43 @@
   });
 
   async function fetchClashStatus() {
+    const dot = document.getElementById('ocDot');
+    const modeEl = document.getElementById('ocMode');
+
+    if (IS_DEMO_MODE) {
+      if (!demoState.initialized) {
+        demoState.initialized = true;
+        for (let i = 0; i < SPARK_MAX; i++) {
+          downHistory[i] = Math.round((450 + Math.sin(i * 0.6) * 280 + Math.random() * 600) * 1024);
+          upHistory[i] = Math.round((90 + Math.cos(i * 0.5) * 45 + Math.random() * 110) * 1024);
+        }
+      }
+      dot.className = 'dot online';
+      modeEl.textContent = currentClashMode.toUpperCase();
+      const downSpd = Math.round((320 + Math.random() * 2400) * 1024);
+      const upSpd = Math.round((65 + Math.random() * 420) * 1024);
+      demoState.downTotal += downSpd * 2;
+      demoState.upTotal += upSpd * 2;
+      demoState.conns = Math.round(clampVal(demoState.conns + (Math.random() - 0.5) * 8, 24, 72));
+      demoState.memUsage = Math.round(clampVal(demoState.memUsage + (Math.random() - 0.5) * 2 * 1024 * 1024, 58 * 1024 * 1024, 86 * 1024 * 1024));
+
+      setOcValue('upSpeed', formatBytes(upSpd, true));
+      setOcValue('downSpeed', formatBytes(downSpd, true));
+      downHistory.push(downSpd); downHistory.shift();
+      upHistory.push(upSpd); upHistory.shift();
+      updateSparkline();
+
+      setOcValue('conns', String(demoState.conns));
+      setOcValue('totalTraffic', formatBytes(demoState.upTotal + demoState.downTotal));
+      setOcValue('downTotal', formatBytes(demoState.downTotal));
+      setOcValue('upTotal', formatBytes(demoState.upTotal));
+      setOcValue('memUsage', formatBytes(demoState.memUsage));
+      return;
+    }
+
     const apiBase = getClashApiBase();
     const secret = getSecret();
     const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
-    const dot = document.getElementById('ocDot');
-    const modeEl = document.getElementById('ocMode');
 
     try {
       const [cfgRes, connRes] = await Promise.all([
@@ -777,6 +894,10 @@
 
   // 3. 拉取策略组统计
   async function fetchPolicies() {
+    if (IS_DEMO_MODE) {
+      setOcValue('proxyCount', String(demoState.proxies));
+      return;
+    }
     const apiBase = getClashApiBase();
     const secret = getSecret();
     const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
