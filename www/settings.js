@@ -697,6 +697,16 @@
           `).join('')}
         </div>
       </div>
+
+      <div class="s-group">
+        <div class="s-group-title">配置备份与迁移</div>
+        <div class="s-group-desc">导出所有自定义配置（搜索引擎、常用站点、OpenClash 卡片、路由器、壁纸与天气城市）为 JSON 文件，方便跨设备同步。</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="s-btn" id="cfgExportBtn" type="button">导出配置 JSON</button>
+          <input type="file" id="cfgImportInput" accept="application/json,.json" style="display:none;" />
+          <button class="s-btn" id="cfgImportBtn" type="button">导入配置 JSON</button>
+        </div>
+      </div>
     `;
 
     document.getElementById('wpSourceChips').addEventListener('click', async (e) => {
@@ -806,6 +816,51 @@
       window.WeatherFX.setMode(btn.dataset.fx);
       toast(`天气特效已切换为：${btn.textContent}`);
       renderBody();
+    });
+
+    const BACKUP_KEYS = [
+      'nav_engines', 'nav_engine', 'nav_bookmarks', 'nav_router_config',
+      'nav_oc_cards', 'nav_wallpaper_config', 'nav_weather_fx', 'nav_weather_city'
+    ];
+    document.getElementById('cfgExportBtn').addEventListener('click', () => {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), data: {} };
+      BACKUP_KEYS.forEach(k => {
+        const v = localStorage.getItem(k);
+        if (v !== null) payload.data[k] = v;
+      });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'openwrt-dashboard-config.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('配置已导出');
+    });
+
+    document.getElementById('cfgImportBtn').addEventListener('click', () => {
+      document.getElementById('cfgImportInput').click();
+    });
+
+    document.getElementById('cfgImportInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const data = parsed?.data || parsed;
+        if (!data || typeof data !== 'object') throw new Error();
+        let count = 0;
+        BACKUP_KEYS.forEach(k => {
+          if (typeof data[k] === 'string') {
+            localStorage.setItem(k, data[k]);
+            count++;
+          }
+        });
+        if (!count) throw new Error();
+        toast('配置已导入，正在刷新...');
+        setTimeout(() => location.reload(), 600);
+      } catch {
+        toast('配置文件格式无效');
+      }
     });
   }
 })();
