@@ -15,11 +15,11 @@
   ];
 
   const DEFAULT_BOOKMARKS = [
-    { name: 'GitHub', desc: '代码托管', url: 'https://github.com', icon: '' },
-    { name: 'Bilibili', desc: '视频弹幕网', url: 'https://www.bilibili.com', icon: '' },
-    { name: 'YouTube', desc: '视频平台', url: 'https://www.youtube.com', icon: '' },
-    { name: 'X (Twitter)', desc: '动态资讯', url: 'https://x.com', icon: '' },
-    { name: 'Gemini', desc: 'AI 助手', url: 'https://gemini.google.com', icon: '' }
+    { name: 'GitHub', desc: '代码托管', url: 'https://github.com', icon: '', group: '常用网站' },
+    { name: 'Bilibili', desc: '视频弹幕网', url: 'https://www.bilibili.com', icon: '', group: '常用网站' },
+    { name: 'YouTube', desc: '视频平台', url: 'https://www.youtube.com', icon: '', group: '常用网站' },
+    { name: 'X (Twitter)', desc: '动态资讯', url: 'https://x.com', icon: '', group: '常用网站' },
+    { name: 'Gemini', desc: 'AI 助手', url: 'https://gemini.google.com', icon: '', group: '常用网站' }
   ];
 
   const DEFAULT_ROUTER_CONFIG = {
@@ -127,15 +127,35 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // 渲染高清图标书签（无内联 onerror，完全符合 MV3 CSP）
+  // 渲染高清图标书签（支持分组筛选，无内联 onerror，完全符合 MV3 CSP）
   const bmEl = document.getElementById('bookmarks');
+  const bmGroupTabsEl = document.getElementById('bmGroupTabs');
+  let activeBmGroup = '全部';
+
   function renderBookmarks() {
     bmEl.innerHTML = '';
-    if (!BOOKMARKS.length) {
+    const groups = [...new Set(BOOKMARKS.map(b => (b.group || '常用网站').trim() || '常用网站'))];
+    if (activeBmGroup !== '全部' && !groups.includes(activeBmGroup)) activeBmGroup = '全部';
+
+    if (bmGroupTabsEl) {
+      if (groups.length > 1) {
+        bmGroupTabsEl.innerHTML = ['全部', ...groups].map(g =>
+          `<button class="badge${activeBmGroup === g ? ' active-group' : ''}" data-bm-group="${escapeHtml(g)}" type="button" style="${activeBmGroup === g ? 'background:rgba(10,132,255,0.32);color:#fff;border-color:rgba(10,132,255,0.65);' : ''}">${escapeHtml(g)}</button>`
+        ).join('');
+      } else {
+        bmGroupTabsEl.innerHTML = '';
+      }
+    }
+
+    const filtered = activeBmGroup === '全部'
+      ? BOOKMARKS
+      : BOOKMARKS.filter(b => ((b.group || '常用网站').trim() || '常用网站') === activeBmGroup);
+
+    if (!filtered.length) {
       bmEl.innerHTML = '<div class="glass bm-card" style="color:var(--text-sub);font-size:13px;">暂无常用站点，点击右上角「编辑」添加</div>';
       return;
     }
-    BOOKMARKS.forEach(item => {
+    filtered.forEach(item => {
       const href = safeHttpUrl(item.url);
       if (!href) return;
       const a = document.createElement('a');
@@ -171,6 +191,14 @@
       a.appendChild(iconWrap);
       a.appendChild(info);
       bmEl.appendChild(a);
+    });
+  }
+  if (bmGroupTabsEl) {
+    bmGroupTabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-bm-group]');
+      if (!btn) return;
+      activeBmGroup = btn.dataset.bmGroup;
+      renderBookmarks();
     });
   }
   renderBookmarks();

@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.1.1';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -495,11 +495,23 @@
         <div class="s-form-grid">
           <div class="s-field">
             <label class="s-label">站点名称</label>
-            <input class="s-input" id="bmName" placeholder="例如：GitHub" value="${esc(editing?.name || '')}" />
+            <input class="s-input" id="bmName" placeholder="例如：GitHub / NAS" value="${esc(editing?.name || '')}" />
           </div>
           <div class="s-field">
             <label class="s-label">简短描述</label>
             <input class="s-input" id="bmDesc" placeholder="例如：代码托管" value="${esc(editing?.desc || '')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">分组（可填 常用网站 / 内网服务 等）</label>
+            <input class="s-input" id="bmGroup" placeholder="常用网站" value="${esc(editing?.group || '常用网站')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">快速选择分组</label>
+            <div class="s-chips" id="bmGroupQuick">
+              <button class="s-chip" data-grp="常用网站" type="button">常用网站</button>
+              <button class="s-chip" data-grp="内网服务" type="button">内网服务</button>
+              <button class="s-chip" data-grp="AI 工具" type="button">AI 工具</button>
+            </div>
           </div>
           <div class="s-field full">
             <label class="s-label">网址 (URL)</label>
@@ -517,14 +529,18 @@
 
       <div class="s-group">
         <div class="s-group-head">
-          <div class="s-group-title">已添加站点 (${list.length})</div>
+          <div class="s-group-title">已添加站点 (${list.length}) · 支持拖拽排序</div>
           <button class="s-mini-btn" id="bmResetBtn" type="button">恢复默认</button>
         </div>
         <div class="s-list" id="bmList">
           ${list.map((bm, idx) => `
-            <div class="s-row">
+            <div class="s-row" draggable="true" data-drag-idx="${idx}">
+              <span class="s-drag-handle" title="按住拖拽排序">⋮⋮</span>
               <div class="s-row-info">
-                <div class="s-row-title">${esc(bm.name)}</div>
+                <div class="s-row-title">
+                  <span>${esc(bm.name)}</span>
+                  <span class="engine-kbd">${esc(bm.group || '常用网站')}</span>
+                </div>
                 <div class="s-row-sub">${esc(bm.desc ? bm.desc + ' · ' : '')}${esc(bm.url)}</div>
               </div>
               <div class="s-row-actions">
@@ -539,6 +555,12 @@
       </div>
     `;
 
+    document.getElementById('bmGroupQuick')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-grp]');
+      if (!btn) return;
+      document.getElementById('bmGroup').value = btn.dataset.grp;
+    });
+
     document.getElementById('bmCancelEdit')?.addEventListener('click', () => {
       editingBookmarkIdx = -1;
       renderBody();
@@ -547,6 +569,7 @@
     document.getElementById('bmSaveBtn').addEventListener('click', () => {
       const name = document.getElementById('bmName').value.trim();
       const desc = document.getElementById('bmDesc').value.trim();
+      const group = document.getElementById('bmGroup').value.trim() || '常用网站';
       let url = document.getElementById('bmUrl').value.trim();
       const icon = document.getElementById('bmIcon').value.trim();
       if (!name || !url) {
@@ -556,13 +579,45 @@
       if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
       const next = list.slice();
       if (editingBookmarkIdx >= 0) {
-        next[editingBookmarkIdx] = { name, desc, url, icon };
+        next[editingBookmarkIdx] = { name, desc, url, icon, group };
         editingBookmarkIdx = -1;
         toast('站点已更新');
       } else {
-        next.push({ name, desc, url, icon });
+        next.push({ name, desc, url, icon, group });
         toast('已添加常用站点');
       }
+      window.NavApp.saveBookmarks(next);
+      renderBody();
+    });
+
+    const bmListEl = document.getElementById('bmList');
+    let dragFromIdx = -1;
+    bmListEl.addEventListener('dragstart', (e) => {
+      const row = e.target.closest('.s-row[data-drag-idx]');
+      if (!row) return;
+      dragFromIdx = Number(row.dataset.dragIdx);
+      row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    bmListEl.addEventListener('dragend', () => {
+      bmListEl.querySelectorAll('.s-row').forEach(r => r.classList.remove('dragging', 'drag-over'));
+      dragFromIdx = -1;
+    });
+    bmListEl.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const row = e.target.closest('.s-row[data-drag-idx]');
+      bmListEl.querySelectorAll('.s-row').forEach(r => r.classList.remove('drag-over'));
+      if (row && Number(row.dataset.dragIdx) !== dragFromIdx) row.classList.add('drag-over');
+    });
+    bmListEl.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const row = e.target.closest('.s-row[data-drag-idx]');
+      if (!row || dragFromIdx < 0) return;
+      const toIdx = Number(row.dataset.dragIdx);
+      if (toIdx === dragFromIdx) return;
+      const next = list.slice();
+      const [moved] = next.splice(dragFromIdx, 1);
+      next.splice(toIdx, 0, moved);
       window.NavApp.saveBookmarks(next);
       renderBody();
     });
@@ -1138,6 +1193,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>常用站点分组与拖拽排序</strong>：支持自定义分组（如 常用网站 / 内网服务 / AI 工具）与按住 <code>⋮⋮</code> 拖拽排序，同时修复更新检测缓存比对问题。</li>
           <li><strong>时钟与日期增强</strong>：支持在设置中自由开关主时钟秒数显示，日期行新增年份展示。</li>
           <li><strong>股票行情条与金融快讯</strong>：顶部展示活跃节点延迟涨跌（↑/↓/→）、迷你趋势折线与区域/全网行情快讯，自动过滤机场信息伪节点，支持定时轻测速。</li>
           <li><strong>双栏对称实时监控</strong>：OpenClash 支持一键切模式、自定义监控小卡片与速率曲线；右侧支持自动识别多款路由器型号与 CPU/温度趋势图。</li>

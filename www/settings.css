@@ -202,6 +202,17 @@
   margin-top: 2px;
 }
 .s-row-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.s-drag-handle {
+  cursor: grab;
+  color: var(--text-sub);
+  font-size: 14px;
+  padding: 2px 4px;
+  user-select: none;
+  flex-shrink: 0;
+}
+.s-drag-handle:active { cursor: grabbing; }
+.s-row.dragging { opacity: 0.45; }
+.s-row.drag-over { border-color: var(--accent); background: rgba(10, 132, 255, 0.14); }
 
 .s-mini-btn {
   border: none;
