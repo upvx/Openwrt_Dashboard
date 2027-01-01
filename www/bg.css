@@ -6,21 +6,34 @@
   --bg-brightness: 0.55;
 }
 
+html {
+  background-color: #05060a;
+  overscroll-behavior-y: none;
+}
+
 body {
   background-image: none;
+  background-color: transparent;
   position: relative;
+  min-height: 100dvh;
 }
 
 body::before {
   content: "";
   position: fixed;
-  inset: -24px;
+  top: -120px;
+  right: -60px;
+  bottom: -120px;
+  left: -60px;
+  min-height: calc(100lvh + 240px);
   z-index: -2;
   background-color: #05060a;
   background-image: var(--bg-image);
   background-size: cover;
-  background-position: center;
+  background-position: center center;
+  background-repeat: no-repeat;
   filter: blur(var(--bg-blur)) brightness(var(--bg-brightness));
+  transform: translateZ(0);
   transition: filter 0.3s ease, background-image 0.4s ease;
 }
 

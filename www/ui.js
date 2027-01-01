@@ -129,6 +129,13 @@
   replaceBtn('inlineWeather', handleCityModal);
   replaceBtn('changeCityBtn', handleCityModal);
 
+  // 过滤机场订阅注入的通用信息/公告/流量/到期伪节点
+  const INFO_NODE_RE = /(到期|过期|剩余|流量|已用|重置|获取|更新|订阅|官网|网址|域名|失联|公告|通知|客服|群组|电报群|频道|套餐|有效期|提醒|建议|维护|expire|expired|traffic|remaining|reset|website|notice|channel|support|quota|\b\d+(\.\d+)?\s*(gb|tb|mb)\s*\/|\b20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}\b)/i;
+  function isInfoNode(name) {
+    if (!name) return true;
+    return INFO_NODE_RE.test(String(name));
+  }
+
   // --- 2. 国旗 Emoji 转高清图标 ---
   function formatNodeHtml(name) {
     const safe = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -202,10 +209,10 @@
   async function pingActiveNodes(silent = false) {
     const targets = new Set();
     Object.values(proxiesCache).forEach(p => {
-      if (['Selector', 'URLTest', 'Fallback'].includes(p.type) && p.now && !['DIRECT', 'REJECT'].includes(p.now)) {
+      if (['Selector', 'URLTest', 'Fallback', 'LoadBalance'].includes(p.type) && p.now && !['DIRECT', 'REJECT', 'PASS'].includes(p.now)) {
         let cur = p.now, d = 0;
         while (proxiesCache[cur]?.now && d < 4) { cur = proxiesCache[cur].now; d++; }
-        if (cur && !['DIRECT', 'REJECT'].includes(cur)) targets.add(cur);
+        if (cur && !['DIRECT', 'REJECT', 'PASS'].includes(cur) && !isInfoNode(cur)) targets.add(cur);
       }
     });
     if (!targets.size) return;
@@ -278,7 +285,7 @@
         if (hasNodes) {
           const trigger = card.querySelector('.p-trigger');
           const menu = card.querySelector('.p-menu');
-          (g.all || []).forEach(node => {
+          (g.all || []).filter(node => node === g.now || !isInfoNode(node)).forEach(node => {
             const item = document.createElement('div');
             item.className = 'p-item' + (node === g.now ? ' active' : '');
             item.innerHTML = `<span class="p-val">${formatNodeHtml(node)}</span>${renderMs(getDelay(node))}`;
@@ -360,7 +367,7 @@
       if (['Selector', 'URLTest', 'Fallback', 'LoadBalance'].includes(p.type) && p.now && !['DIRECT', 'REJECT', 'PASS'].includes(p.now)) {
         let cur = p.now, d = 0;
         while (proxiesCache[cur]?.now && d < 4) { cur = proxiesCache[cur].now; d++; }
-        if (cur && !seen.has(cur) && !['DIRECT', 'REJECT', 'PASS'].includes(cur)) {
+        if (cur && !seen.has(cur) && !['DIRECT', 'REJECT', 'PASS'].includes(cur) && !isInfoNode(cur)) {
           seen.add(cur);
           activeNodes.push(cur);
         }
