@@ -394,7 +394,11 @@
         label = '超时';
         color = '#ff453a';
       } else if (typeof cur === 'number') {
-        if (typeof prev === 'number' && prev > 0) {
+        if (prev === 0) {
+          cls = 'down';
+          label = `${cur}ms ↓`;
+          color = '#30d158';
+        } else if (typeof prev === 'number' && prev > 0) {
           const diff = cur - prev;
           if (diff < -2) {
             cls = 'down';
@@ -406,12 +410,12 @@
             color = cur >= 350 ? '#ff453a' : '#ff9f0a';
           } else {
             cls = 'flat';
-            label = `${cur}ms`;
+            label = `${cur}ms →`;
             color = '#30d158';
           }
         } else {
           cls = cur < 200 ? 'down' : cur < 450 ? 'up' : 'bad';
-          label = `${cur}ms`;
+          label = `${cur}ms →`;
           color = cur < 200 ? '#30d158' : cur < 450 ? '#ff9f0a' : '#ff453a';
         }
       }
