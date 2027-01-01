@@ -190,6 +190,7 @@
         <button class="s-tab" data-tab="openclash" type="button">OpenClash 卡片</button>
         <button class="s-tab" data-tab="router" type="button">内核与设备</button>
         <button class="s-tab" data-tab="appearance" type="button">壁纸与特效</button>
+        <button class="s-tab" data-tab="about" type="button">关于</button>
       </div>
       <div class="s-body" id="sBody"></div>
     </div>`;
@@ -249,6 +250,7 @@
     else if (activeTab === 'openclash') renderOpenClashTab(body);
     else if (activeTab === 'router') renderRouterTab(body);
     else if (activeTab === 'appearance') renderAppearanceTab(body);
+    else if (activeTab === 'about') renderAboutTab(body);
     if (animate) {
       void body.offsetWidth;
       body.classList.add('s-tab-enter');
@@ -1023,5 +1025,50 @@
         toast('配置文件格式无效');
       }
     });
+  }
+
+  // --- 5. 关于 Tab ---
+  function renderAboutTab(body) {
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-about-hero">
+          <div class="s-about-brand">
+            <span class="s-about-name">OpenWrt_Dashboard</span>
+            <span class="s-about-ver">v2.0.0</span>
+          </div>
+          <span class="s-label">MIT License</span>
+        </div>
+        <div class="s-group-desc">专为 OpenWrt 路由器与本机代理客户端打造的零常驻内存 iOS 毛玻璃导航与状态监控面板。</div>
+        <div class="s-about-links">
+          <a class="s-about-link" href="https://github.com/upvx" target="_blank" rel="noopener">
+            <span class="s-about-link-title">GitHub 主页 ↗</span>
+            <span class="s-about-link-sub">upvx (KasperHekmatyar)</span>
+          </a>
+          <a class="s-about-link" href="https://github.com/upvx/Openwrt_Dashboard" target="_blank" rel="noopener">
+            <span class="s-about-link-title">项目仓库 ↗</span>
+            <span class="s-about-link-sub">upvx/Openwrt_Dashboard</span>
+          </a>
+          <a class="s-about-link" href="https://x.com/huh_nani51553" target="_blank" rel="noopener">
+            <span class="s-about-link-title">X (Twitter) ↗</span>
+            <span class="s-about-link-sub">茄味意面 (@huh_nani51553)</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">v2.0.0 最新特性</div>
+        <ul class="s-changelog">
+          <li><strong>股票行情条与金融快讯</strong>：顶部展示活跃节点延迟涨跌（↑/↓/→）、迷你趋势折线与区域/全网行情快讯，自动过滤机场信息伪节点，支持定时轻测速。</li>
+          <li><strong>双栏对称实时监控</strong>：OpenClash 支持一键切模式、自定义监控小卡片与速率曲线；右侧支持自动识别多款路由器型号与 CPU/温度趋势图。</li>
+          <li><strong>桌面端本机适配</strong>：支持 Mihomo / Clash Verge / Sparkle / FlClash 一键预设，配套零依赖 <code>local-server.py</code> 本机运行。</li>
+          <li><strong>视觉与高度自定义</strong>：动态天气背景特效、Bing/网址/本地上传壁纸平滑淡入、自定义搜索引擎快捷键、常用站点、世界时间与 JSON 配置备份，全面适配 iPhone / iPad。</li>
+        </ul>
+      </div>
+
+      <div class="s-about-foot">
+        感谢使用 OpenWrt_Dashboard，如果觉得好用欢迎去 GitHub 点个 Star ⭐<br/>
+        Powered by Gemini · Crafted with ♥ by upvx
+      </div>
+    `;
   }
 })();
