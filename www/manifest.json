@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "始発駅 · Shihatsu_Dash",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "零常驻内存 iOS 暗色毛玻璃新标签页与 OpenClash / Mihomo / Sparkle / FlClash / OpenWrt 状态监控面板",
   "chrome_url_overrides": {
     "newtab": "index.html"

@@ -417,6 +417,19 @@
     return { line, area, last };
   }
 
+  function positionSparkDots(primaryEl, secondaryEl, pLast, sLast) {
+    if (primaryEl) {
+      primaryEl.style.left = `${(pLast[0] / 240) * 100}%`;
+      primaryEl.style.top = `${(pLast[1] / 28) * 100}%`;
+    }
+    if (secondaryEl) {
+      const overlap = Math.abs(pLast[1] - sLast[1]) < 3;
+      const baseLeft = `${(sLast[0] / 240) * 100}%`;
+      secondaryEl.style.left = overlap ? `calc(${baseLeft} - 6px)` : baseLeft;
+      secondaryEl.style.top = `${(sLast[1] / 28) * 100}%`;
+    }
+  }
+
   // 1. 拉取设备实时状态 + CPU/温度趋势图
   const OW_SPARK_MAX = 24;
   const cpuHistory = new Array(OW_SPARK_MAX).fill(0);
@@ -431,14 +444,12 @@
     document.getElementById('owSparkCpuArea')?.setAttribute('d', cpuC.area);
     tempEl.setAttribute('d', tempC.line);
     document.getElementById('owSparkTempArea')?.setAttribute('d', tempC.area);
-    const dot = document.getElementById('owSparkDot');
-    const rip = document.getElementById('owSparkDotRipple');
-    if (dot && rip) {
-      dot.setAttribute('cx', cpuC.last[0].toFixed(1));
-      dot.setAttribute('cy', cpuC.last[1].toFixed(1));
-      rip.setAttribute('cx', cpuC.last[0].toFixed(1));
-      rip.setAttribute('cy', cpuC.last[1].toFixed(1));
-    }
+    positionSparkDots(
+      document.getElementById('owSparkDot'),
+      document.getElementById('owSparkTempDot'),
+      cpuC.last,
+      tempC.last
+    );
   }
 
   async function fetchOpenWrt() {
@@ -507,14 +518,12 @@
     document.getElementById('ocSparkDownArea')?.setAttribute('d', downC.area);
     upEl.setAttribute('d', upC.line);
     document.getElementById('ocSparkUpArea')?.setAttribute('d', upC.area);
-    const dot = document.getElementById('ocSparkDot');
-    const rip = document.getElementById('ocSparkDotRipple');
-    if (dot && rip) {
-      dot.setAttribute('cx', downC.last[0].toFixed(1));
-      dot.setAttribute('cy', downC.last[1].toFixed(1));
-      rip.setAttribute('cx', downC.last[0].toFixed(1));
-      rip.setAttribute('cy', downC.last[1].toFixed(1));
-    }
+    positionSparkDots(
+      document.getElementById('ocSparkDot'),
+      document.getElementById('ocSparkUpDot'),
+      downC.last,
+      upC.last
+    );
   }
 
   document.getElementById('ocMode').addEventListener('click', async () => {
