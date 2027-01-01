@@ -202,9 +202,112 @@
     }
   });
 
+  const IS_DEMO_MODE = (() => {
+    try {
+      const host = location.hostname || '';
+      const params = new URLSearchParams(location.search);
+      return host === 'github.io' || host.endsWith('.github.io') || params.get('demo') === '1' || params.get('demo') === 'true';
+    } catch {
+      return false;
+    }
+  })();
+
+  function makeDemoHistory(baseDelay) {
+    const arr = [];
+    let cur = baseDelay;
+    for (let i = 0; i < 10; i++) {
+      cur = Math.max(12, Math.round(cur + (Math.random() - 0.48) * Math.max(4, baseDelay * 0.12)));
+      arr.push({ delay: cur });
+    }
+    return arr;
+  }
+
+  function createDemoProxies() {
+    const nodeSpecs = [
+      ['🇭🇰 香港 IEPL 01', 'Shadowsocks', 36],
+      ['🇭🇰 香港 BGP 02', 'Trojan', 45],
+      ['🇯🇵 东京 软银 01', 'VMess', 62],
+      ['🇯🇵 大阪 IIJ 02', 'Trojan', 71],
+      ['🇸🇬 新加坡 GIA 01', 'Shadowsocks', 53],
+      ['🇹🇼 台北 Hinet 01', 'VMess', 49],
+      ['🇺🇸 洛杉矶 CN2 01', 'VLESS', 138],
+      ['🇺🇸 圣何塞 9929 02', 'Trojan', 152],
+      ['🇬🇧 伦敦 01', 'VLESS', 194],
+      ['🇩🇪 法兰克福 01', 'Trojan', 182]
+    ];
+    const proxies = {
+      DIRECT: { name: 'DIRECT', type: 'Direct', history: [] },
+      REJECT: { name: 'REJECT', type: 'Reject', history: [] }
+    };
+    const allNodes = [];
+    nodeSpecs.forEach(([name, type, base]) => {
+      allNodes.push(name);
+      proxies[name] = { name, type, history: makeDemoHistory(base) };
+    });
+    proxies['🚀 节点选择'] = {
+      name: '🚀 节点选择',
+      type: 'Selector',
+      now: '🇭🇰 香港 IEPL 01',
+      all: ['⚡ 自动选择', ...allNodes]
+    };
+    proxies['⚡ 自动选择'] = {
+      name: '⚡ 自动选择',
+      type: 'URLTest',
+      now: '🇭🇰 香港 IEPL 01',
+      all: ['🇭🇰 香港 IEPL 01', '🇭🇰 香港 BGP 02', '🇹🇼 台北 Hinet 01', '🇸🇬 新加坡 GIA 01', '🇯🇵 东京 软银 01']
+    };
+    proxies['🤖 AI 服务'] = {
+      name: '🤖 AI 服务',
+      type: 'Selector',
+      now: '🇺🇸 洛杉矶 CN2 01',
+      all: ['🇺🇸 洛杉矶 CN2 01', '🇺🇸 圣何塞 9929 02', '🇯🇵 东京 软银 01', '🇸🇬 新加坡 GIA 01', '🇬🇧 伦敦 01']
+    };
+    proxies['🎬 流媒体'] = {
+      name: '🎬 流媒体',
+      type: 'Selector',
+      now: '🇸🇬 新加坡 GIA 01',
+      all: ['🇭🇰 香港 IEPL 01', '🇹🇼 台北 Hinet 01', '🇸🇬 新加坡 GIA 01', '🇯🇵 东京 软银 01', '🇺🇸 洛杉矶 CN2 01']
+    };
+    proxies['🎮 游戏加速'] = {
+      name: '🎮 游戏加速',
+      type: 'Fallback',
+      now: '🇯🇵 东京 软银 01',
+      all: ['🇯🇵 东京 软银 01', '🇯🇵 大阪 IIJ 02', '🇭🇰 香港 IEPL 01', '🇸🇬 新加坡 GIA 01']
+    };
+    proxies['🎯 全球直连'] = {
+      name: '🎯 全球直连',
+      type: 'Selector',
+      now: 'DIRECT',
+      all: ['DIRECT', '🚀 节点选择']
+    };
+    return proxies;
+  }
+
+  let demoProxies = IS_DEMO_MODE ? createDemoProxies() : null;
+
+  function jitterDemoNodes(names) {
+    if (!demoProxies) return;
+    names.forEach(name => {
+      const p = demoProxies[name];
+      if (!p || !Array.isArray(p.history) || !p.history.length) return;
+      const last = p.history[p.history.length - 1].delay || 50;
+      const next = Math.max(12, Math.round(last + (Math.random() - 0.48) * Math.max(6, last * 0.16)));
+      p.history.push({ delay: next });
+      if (p.history.length > 20) p.history.shift();
+    });
+  }
+
   // 测速单组（使用 Mihomo 组延迟接口）
   async function pingGroup(groupName, btnEl) {
     if (btnEl) btnEl.textContent = '测速中...';
+    if (IS_DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 320));
+      const g = demoProxies?.[groupName];
+      if (g && Array.isArray(g.all)) jitterDemoNodes(g.all);
+      await loadPolicies();
+      showToast(`已更新 ${groupName} 延迟（演示）`);
+      return;
+    }
     try {
       await fetch(`${getApiBase()}/group/${encodeURIComponent(groupName)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
         headers: getHeaders()
@@ -227,6 +330,16 @@
     });
     if (!targets.size) return;
     if (!silent) pingAllBtn.textContent = '测速中...';
+    if (IS_DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 350));
+      jitterDemoNodes([...targets]);
+      if (!silent) {
+        pingAllBtn.textContent = '测速';
+        showToast(`已更新 ${targets.size} 个活跃节点延迟（演示）`);
+      }
+      await loadPolicies();
+      return;
+    }
     await Promise.all([...targets].map(name =>
       fetch(`${getApiBase()}/proxies/${encodeURIComponent(name)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
         headers: getHeaders()
@@ -248,10 +361,14 @@
 
   async function loadPolicies() {
     try {
-      const res = await fetch(`${getApiBase()}/proxies`, { headers: getHeaders() });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      proxiesCache = data.proxies || {};
+      if (IS_DEMO_MODE) {
+        proxiesCache = demoProxies || createDemoProxies();
+      } else {
+        const res = await fetch(`${getApiBase()}/proxies`, { headers: getHeaders() });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        proxiesCache = data.proxies || {};
+      }
       renderNodeTicker();
 
       const groups = Object.values(proxiesCache).filter(
@@ -302,6 +419,14 @@
             item.addEventListener('click', async (e) => {
               e.stopPropagation();
               closeAllMenus();
+              if (IS_DEMO_MODE) {
+                if (demoProxies && demoProxies[g.name]) {
+                  demoProxies[g.name].now = node;
+                }
+                showToast(`已切换 ${g.name} → ${node}（演示）`);
+                loadPolicies();
+                return;
+              }
               try {
                 const putRes = await fetch(`${getApiBase()}/proxies/${encodeURIComponent(g.name)}`, {
                   method: 'PUT',
