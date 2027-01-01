@@ -217,12 +217,12 @@
 
   document.getElementById('sTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.s-tab');
-    if (!btn) return;
+    if (!btn || btn.dataset.tab === activeTab) return;
     activeTab = btn.dataset.tab;
     editingEngineIdx = -1;
     editingBookmarkIdx = -1;
     renderTabs();
-    renderBody();
+    renderBody(true);
   });
 
   function renderTabs() {
@@ -231,13 +231,21 @@
     });
   }
 
-  function renderBody() {
+  function renderBody(animate = false) {
     const body = document.getElementById('sBody');
+    if (animate) {
+      body.classList.remove('s-tab-enter');
+      body.scrollTop = 0;
+    }
     if (activeTab === 'engines') renderEnginesTab(body);
     else if (activeTab === 'bookmarks') renderBookmarksTab(body);
     else if (activeTab === 'openclash') renderOpenClashTab(body);
     else if (activeTab === 'router') renderRouterTab(body);
     else if (activeTab === 'appearance') renderAppearanceTab(body);
+    if (animate) {
+      void body.offsetWidth;
+      body.classList.add('s-tab-enter');
+    }
   }
 
   // --- OpenClash 卡片自定义 Tab ---
@@ -736,12 +744,16 @@
         </label>
         <div class="s-field" style="margin-top:2px;">
           <label class="s-label">活跃节点定时轻测速（仅前台可见时触发，极低流量）</label>
-          <select class="s-select" id="autoPingSelect">
-            <option value="0" ${(window.NodeTicker?.getAutoPingMin?.() || 0) === 0 ? 'selected' : ''}>关闭（默认，手动点击刷新）</option>
-            <option value="3" ${window.NodeTicker?.getAutoPingMin?.() === 3 ? 'selected' : ''}>每 3 分钟自动轻测速</option>
-            <option value="5" ${window.NodeTicker?.getAutoPingMin?.() === 5 ? 'selected' : ''}>每 5 分钟自动轻测速</option>
-            <option value="10" ${window.NodeTicker?.getAutoPingMin?.() === 10 ? 'selected' : ''}>每 10 分钟自动轻测速</option>
-          </select>
+          <div class="s-chips" id="autoPingChips">
+            ${[
+              { min: 0, label: '关闭' },
+              { min: 3, label: '每 3 分钟' },
+              { min: 5, label: '每 5 分钟' },
+              { min: 10, label: '每 10 分钟' }
+            ].map(o => `
+              <button class="s-chip ${(window.NodeTicker?.getAutoPingMin?.() || 0) === o.min ? 'active' : ''}" data-ping-min="${o.min}" type="button">${o.label}</button>
+            `).join('')}
+          </div>
         </div>
       </div>
 
@@ -889,12 +901,13 @@
       }
     });
 
-    document.getElementById('autoPingSelect')?.addEventListener('change', (e) => {
-      if (window.NodeTicker?.setAutoPingMin) {
-        const mins = Number(e.target.value);
-        window.NodeTicker.setAutoPingMin(mins);
-        toast(mins > 0 ? `已开启每 ${mins} 分钟定时轻测速` : '已关闭定时轻测速');
-      }
+    document.getElementById('autoPingChips')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-ping-min]');
+      if (!btn || !window.NodeTicker?.setAutoPingMin) return;
+      const mins = Number(btn.dataset.pingMin);
+      window.NodeTicker.setAutoPingMin(mins);
+      toast(mins > 0 ? `已开启每 ${mins} 分钟定时轻测速` : '已关闭定时轻测速');
+      renderBody();
     });
 
     document.getElementById('wcChips')?.addEventListener('click', (e) => {

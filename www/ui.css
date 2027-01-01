@@ -201,7 +201,7 @@
 
 /* 顶部股票风格节点延迟行情条 */
 .node-ticker {
-  margin-top: 10px;
+  margin-top: 8px;
   width: 100%;
   overflow: hidden;
   position: relative;
@@ -267,7 +267,7 @@
 
 /* 单行金融风格行情快讯轮播 */
 .node-briefing {
-  margin-top: 6px;
+  margin-top: 10px;
   display: flex;
   justify-content: center;
   align-items: center;

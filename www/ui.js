@@ -331,18 +331,19 @@
   const TICKER_KEY = 'nav_ticker_enabled';
   const isTickerEnabled = () => localStorage.getItem(TICKER_KEY) !== 'false';
 
-  const tickerEl = document.createElement('div');
-  tickerEl.className = 'node-ticker hidden';
-  tickerEl.id = 'nodeTicker';
-  tickerEl.title = '点击刷新活跃节点延迟（悬停可暂停滚动）';
   const headerEl = document.querySelector('.header');
-  if (headerEl) headerEl.appendChild(tickerEl);
 
   const briefEl = document.createElement('div');
   briefEl.className = 'node-briefing hidden';
   briefEl.id = 'nodeBriefing';
   briefEl.title = '点击切换下一条行情快讯（悬停暂停轮播）';
   if (headerEl) headerEl.appendChild(briefEl);
+
+  const tickerEl = document.createElement('div');
+  tickerEl.className = 'node-ticker hidden';
+  tickerEl.id = 'nodeTicker';
+  tickerEl.title = '点击刷新活跃节点延迟（悬停可暂停滚动）';
+  if (headerEl) headerEl.appendChild(tickerEl);
 
   let briefItems = [];
   let briefIdx = 0;
