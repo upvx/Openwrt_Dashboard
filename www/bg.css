@@ -1,13 +1,13 @@
 :root {
   --card-bg: rgba(20, 20, 24, 0.56);
   --card-hover: rgba(38, 38, 44, 0.72);
-  --bg-image: url("https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN");
+  --bg-image: none;
   --bg-blur: 14px;
   --bg-brightness: 0.55;
 }
 
 html {
-  background-color: #05060a;
+  background-color: #070910;
   overscroll-behavior-y: none;
 }
 
@@ -18,6 +18,7 @@ body {
   min-height: 100dvh;
 }
 
+/* 底层柔和暗色渐变兜底，加载壁纸前绝不生硬全黑 */
 body::before {
   content: "";
   position: fixed;
@@ -26,23 +27,43 @@ body::before {
   bottom: -120px;
   left: -60px;
   min-height: calc(100lvh + 240px);
+  z-index: -3;
+  background-color: #070910;
+  background-image:
+    radial-gradient(circle at 18% 14%, rgba(10, 132, 255, 0.24), transparent 44%),
+    radial-gradient(circle at 82% 20%, rgba(48, 209, 88, 0.14), transparent 40%),
+    radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.20), transparent 48%);
+  transform: translateZ(0);
+}
+
+/* 壁纸图层：预加载完成后柔和淡入，避免突兀闪现 */
+body::after {
+  content: "";
+  position: fixed;
+  top: -120px;
+  right: -60px;
+  bottom: -120px;
+  left: -60px;
+  min-height: calc(100lvh + 240px);
   z-index: -2;
-  background-color: #05060a;
   background-image: var(--bg-image);
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
   filter: blur(var(--bg-blur)) brightness(var(--bg-brightness));
-  transform: translateZ(0);
-  transition: filter 0.3s ease, background-image 0.4s ease;
+  opacity: 0;
+  transform: scale(1.03) translateZ(0);
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+  pointer-events: none;
 }
 
-body.bg-gradient-mode::before {
-  background-image:
-    radial-gradient(circle at 18% 12%, rgba(10, 132, 255, 0.28), transparent 42%),
-    radial-gradient(circle at 82% 18%, rgba(48, 209, 88, 0.18), transparent 40%),
-    radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.24), transparent 48%);
-  filter: none;
+body.bg-ready::after {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+
+body.bg-gradient-mode::after {
+  opacity: 0 !important;
 }
 
 #weatherCanvas {

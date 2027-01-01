@@ -85,6 +85,23 @@
     localStorage.setItem(WP_CONFIG_KEY, JSON.stringify(cfg));
   }
 
+  let bgLoadSeq = 0;
+  function loadAndFadeWallpaper(url) {
+    const seq = ++bgLoadSeq;
+    const root = document.documentElement;
+    const img = new Image();
+    img.onload = () => {
+      if (seq !== bgLoadSeq) return;
+      root.style.setProperty('--bg-image', `url("${url}")`);
+      requestAnimationFrame(() => document.body.classList.add('bg-ready'));
+    };
+    img.onerror = () => {
+      if (seq !== bgLoadSeq) return;
+      document.body.classList.remove('bg-ready');
+    };
+    img.src = url;
+  }
+
   async function applyWallpaper() {
     const cfg = getWpConfig();
     const root = document.documentElement;
@@ -93,7 +110,9 @@
     document.body.classList.remove('bg-gradient-mode');
 
     if (cfg.type === 'gradient') {
+      bgLoadSeq++;
       document.body.classList.add('bg-gradient-mode');
+      document.body.classList.remove('bg-ready');
       root.style.setProperty('--bg-image', 'none');
       return;
     }
@@ -103,18 +122,18 @@
       if (blob) {
         if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
         localObjectUrl = URL.createObjectURL(blob);
-        root.style.setProperty('--bg-image', `url("${localObjectUrl}")`);
+        loadAndFadeWallpaper(localObjectUrl);
         return;
       }
       // 如果本地壁纸不存在，回退到 Bing 每日壁纸
     }
 
     if (cfg.type === 'url' && cfg.url && cfg.url.trim()) {
-      root.style.setProperty('--bg-image', `url("${cfg.url.trim()}")`);
+      loadAndFadeWallpaper(cfg.url.trim());
       return;
     }
 
-    root.style.setProperty('--bg-image', `url("${BING_DAILY_URL}")`);
+    loadAndFadeWallpaper(BING_DAILY_URL);
   }
   applyWallpaper();
 
