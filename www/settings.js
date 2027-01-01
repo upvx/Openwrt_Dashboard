@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -816,9 +816,13 @@
 
       <div class="s-group">
         <div class="s-group-head">
-          <div class="s-group-title">世界时间城市</div>
+          <div class="s-group-title">时钟与世界时间</div>
           <button class="s-mini-btn" id="wcResetBtn" type="button">恢复默认</button>
         </div>
+        <label class="s-switch-row">
+          <span>主时钟显示秒数（HH:MM:SS）</span>
+          <input type="checkbox" id="showSecToggle" ${window.ClockOptions?.getShowSeconds?.() !== false ? 'checked' : ''} />
+        </label>
         <div class="s-group-desc">点击标签可开启或关闭对应城市（全部取消则隐藏世界时间行）。</div>
         <div class="s-chips" id="wcChips">
           ${(() => {
@@ -967,6 +971,13 @@
       renderBody();
     });
 
+    document.getElementById('showSecToggle')?.addEventListener('change', (e) => {
+      if (window.ClockOptions?.setShowSeconds) {
+        window.ClockOptions.setShowSeconds(e.target.checked);
+        toast(e.target.checked ? '主时钟已显示秒数' : '主时钟已隐藏秒数');
+      }
+    });
+
     document.getElementById('wcChips')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-tz]');
       if (!btn || !window.WorldClocks) return;
@@ -990,7 +1001,7 @@
     const BACKUP_KEYS = [
       'nav_engines', 'nav_engine', 'nav_bookmarks', 'nav_router_config',
       'nav_oc_cards', 'nav_wallpaper_config', 'nav_weather_fx', 'nav_weather_city',
-      'nav_world_clocks', 'nav_ticker_enabled', 'nav_auto_ping_min'
+      'nav_world_clocks', 'nav_ticker_enabled', 'nav_auto_ping_min', 'nav_show_seconds'
     ];
     document.getElementById('cfgExportBtn').addEventListener('click', () => {
       const payload = { version: 1, exportedAt: new Date().toISOString(), data: {} };
@@ -1121,6 +1132,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>时钟与日期增强</strong>：支持在设置中自由开关主时钟秒数显示，日期行新增年份展示。</li>
           <li><strong>股票行情条与金融快讯</strong>：顶部展示活跃节点延迟涨跌（↑/↓/→）、迷你趋势折线与区域/全网行情快讯，自动过滤机场信息伪节点，支持定时轻测速。</li>
           <li><strong>双栏对称实时监控</strong>：OpenClash 支持一键切模式、自定义监控小卡片与速率曲线；右侧支持自动识别多款路由器型号与 CPU/温度趋势图。</li>
           <li><strong>桌面端与浏览器扩展</strong>：支持 Mihomo / Clash Verge / Sparkle / FlClash 一键预设、Chrome/Edge 新标签页扩展及零依赖 <code>local-server.py</code> 本机运行。</li>

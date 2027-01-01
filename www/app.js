@@ -181,7 +181,7 @@
     document.getElementById('clock').textContent =
       now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
     document.getElementById('date').textContent =
-      now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+      now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
   }
   updateClock();
   setInterval(updateClock, 1000);

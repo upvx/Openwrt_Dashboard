@@ -77,15 +77,18 @@
     return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(ly, lm - 1, ld)) / 86400000);
   }
 
+  const SHOW_SEC_KEY = 'nav_show_seconds';
+  const getShowSeconds = () => localStorage.getItem(SHOW_SEC_KEY) !== 'false';
+
   function tickAllClocks() {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     const ss = String(now.getSeconds()).padStart(2, '0');
-    extClockEl.textContent = `${hh}:${mm}:${ss}`;
+    extClockEl.textContent = getShowSeconds() ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
 
     document.getElementById('extDate').textContent =
-      now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+      now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
     if (!WORLD_ZONES.length) {
       wcRow.style.display = 'none';
@@ -110,6 +113,14 @@
     saveZones: (list) => {
       WORLD_ZONES = Array.isArray(list) ? list : DEFAULT_WORLD_ZONES.slice();
       localStorage.setItem(WC_KEY, JSON.stringify(WORLD_ZONES));
+      tickAllClocks();
+    }
+  };
+
+  window.ClockOptions = {
+    getShowSeconds,
+    setShowSeconds: (val) => {
+      localStorage.setItem(SHOW_SEC_KEY, val ? 'true' : 'false');
       tickAllClocks();
     }
   };
