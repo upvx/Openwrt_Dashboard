@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="${REPO:-https://raw.githubusercontent.com/upvx/Openwrt_Dashboard/main}"
+REPO="${REPO:-https://raw.githubusercontent.com/upvx/Shihatsu_Dash/main}"
 WWW_DIR="/www/nav"
 CGI_DIR="/www/cgi-bin"
 NGINX_CONF="/etc/nginx/conf.d/nav.conf"
@@ -14,7 +14,7 @@ download_file() {
   mv -f "$tmp" "$dst"
 }
 
-echo ">>> 正在安装/更新 Openwrt_Dashboard..."
+echo ">>> 正在安装/更新 Shihatsu_Dash..."
 mkdir -p "$WWW_DIR" "$CGI_DIR" /etc/nginx/conf.d
 
 for f in index.html favicon.svg bg.css extra.css extra.js ui.css ui.js settings.css settings.js weather-fx.js; do

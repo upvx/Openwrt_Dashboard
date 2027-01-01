@@ -994,7 +994,7 @@
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'openwrt-dashboard-config.json';
+      a.download = 'shihatsu-dash-config.json';
       a.click();
       URL.revokeObjectURL(a.href);
       toast('配置已导出');
@@ -1033,20 +1033,20 @@
       <div class="s-group">
         <div class="s-about-hero">
           <div class="s-about-brand">
-            <span class="s-about-name">OpenWrt_Dashboard</span>
+            <span class="s-about-name">始発駅 · Shihatsu_Dash</span>
             <span class="s-about-ver">v2.0.0</span>
           </div>
           <span class="s-label">MIT License</span>
         </div>
-        <div class="s-group-desc">专为 OpenWrt 路由器与本机代理客户端打造的零常驻内存 iOS 毛玻璃导航与状态监控面板。</div>
+        <div class="s-group-desc">始発駅（しはつえき）—— 希望这片安静、克制的毛玻璃站台，成为你每天检视网络、出发远行的第一站。</div>
         <div class="s-about-links">
           <a class="s-about-link" href="https://github.com/upvx" target="_blank" rel="noopener">
             <span class="s-about-link-title">GitHub 主页 ↗</span>
             <span class="s-about-link-sub">upvx (KasperHekmatyar)</span>
           </a>
-          <a class="s-about-link" href="https://github.com/upvx/Openwrt_Dashboard" target="_blank" rel="noopener">
+          <a class="s-about-link" href="https://github.com/upvx/Shihatsu_Dash" target="_blank" rel="noopener">
             <span class="s-about-link-title">项目仓库 ↗</span>
-            <span class="s-about-link-sub">upvx/Openwrt_Dashboard</span>
+            <span class="s-about-link-sub">upvx/Shihatsu_Dash</span>
           </a>
           <a class="s-about-link" href="https://x.com/huh_nani51553" target="_blank" rel="noopener">
             <span class="s-about-link-title">X (Twitter) ↗</span>
@@ -1066,7 +1066,7 @@
       </div>
 
       <div class="s-about-foot">
-        感谢使用 OpenWrt_Dashboard，如果觉得好用欢迎去 GitHub 点个 Star ⭐<br/>
+        感谢使用 始発駅 (Shihatsu_Dash)，如果觉得好用欢迎去 GitHub 点个 Star ⭐<br/>
         Powered by Gemini · Crafted with ♥ by upvx
       </div>
     `;

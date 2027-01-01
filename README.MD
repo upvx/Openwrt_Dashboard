@@ -1,6 +1,9 @@
-# OpenWrt_Dashboard
+# 始発駅 · Shihatsu_Dash
 
-专为 OpenWrt / GL.iNet / 软路由打造的**零常驻内存**个人导航与状态监控面板。采用 iOS 暗色毛玻璃风格，纯静态前端 + 轻量 Shell CGI 架构，支持桌面端与 iPhone / iPad 移动端自适应，适合内存紧张的硬路由及软路由长期部署。
+> **始発駅（しはつえき）**，意为列车的起点站。  
+> 每一次点亮屏幕、打开浏览器，都是一次通往数字世界的出发。希望这片安静、克制、触手可及的毛玻璃站台，能成为你每天检视网络、连接远方的第一站。
+
+专为 OpenWrt / GL.iNet / 软路由以及本机代理客户端（Mihomo / Sparkle / FlClash）打造的**零常驻内存**个人导航与状态监控面板。采用 iOS 暗色毛玻璃风格，纯静态前端 + 轻量 Shell CGI 架构，支持桌面端与 iPhone / iPad 移动端自适应，适合内存紧张的硬路由及软路由长期部署。
 
 ![OpenWrt_Dash Preview](./preview.png)
 
@@ -28,7 +31,7 @@
 ## 📦 目录结构
 
 ```text
-Openwrt_Dashboard/
+Shihatsu_Dash/
 ├── www/
 │   ├── index.html       # 主页面与核心状态逻辑
 │   ├── bg.css           # 壁纸变量与背景画布层级
@@ -53,7 +56,7 @@ Openwrt_Dashboard/
 SSH 登录路由器后执行：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/upvx/Openwrt_Dashboard/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/upvx/Shihatsu_Dash/main/install.sh | sh
 ```
 
 安装完成后访问 `http://<路由器IP>:18080/` 即可使用。
@@ -83,5 +86,5 @@ python local-server.py
 若你在自己的项目、主题或文章中复用本项目的代码或特色设计（包括但不限于**股票行情条风格的节点延迟涨跌与折线趋势展示**、**双栏对称实时趋势监控卡片**、**动态天气背景特效**等），请遵守开源协议并**在显著位置保留原作者署名及本仓库链接**，例如：
 
 ```markdown
-部分设计/代码参考自 [OpenWrt_Dashboard](https://github.com/upvx/Openwrt_Dashboard) by upvx
+部分设计/代码参考自 [Shihatsu_Dash](https://github.com/upvx/Shihatsu_Dash) by upvx
 ```

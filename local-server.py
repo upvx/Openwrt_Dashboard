@@ -164,7 +164,7 @@ def main():
     args = parser.parse_args()
 
     server = http.server.ThreadingHTTPServer((args.host, args.port), DashboardHandler)
-    print(f">>> OpenWrt_Dashboard 已启动: http://{args.host}:{args.port}/")
+    print(f">>> 始発駅 (Shihatsu_Dash) 已启动: http://{args.host}:{args.port}/")
     print(">>> 在右上角「设置 → 内核与设备」中选择 Mihomo / Sparkle / FlClash 即可连接本机代理客户端")
     try:
         server.serve_forever()
