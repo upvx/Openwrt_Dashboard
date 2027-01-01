@@ -480,20 +480,68 @@
 
   tickerEl.addEventListener('click', () => pingActiveNodes(false));
 
+  let sparkGradSeq = 0;
+  function buildSmoothPath(coords) {
+    if (coords.length < 2) return '';
+    let d = `M ${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+    for (let i = 0; i < coords.length - 1; i++) {
+      const [x0, y0] = coords[i];
+      const [x1, y1] = coords[i + 1];
+      const mx = ((x0 + x1) / 2).toFixed(1);
+      const my = ((y0 + y1) / 2).toFixed(1);
+      if (i === 0) {
+        d += ` L ${mx},${my}`;
+      } else {
+        d += ` Q ${x0.toFixed(1)},${y0.toFixed(1)} ${mx},${my}`;
+      }
+    }
+    const last = coords[coords.length - 1];
+    d += ` L ${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+    return d;
+  }
+
   function buildTickerSpark(points, color) {
     if (!points || points.length < 2) {
-      return `<svg class="ticker-spark" viewBox="0 0 32 13"><line x1="1" y1="7" x2="31" y2="7" stroke="${color}" stroke-width="1.3" opacity="0.55"/></svg>`;
+      return `<svg class="ticker-spark" viewBox="0 0 38 15"><line x1="1" y1="8" x2="33" y2="8" stroke="${color}" stroke-width="1.3" opacity="0.55"/><circle cx="33" cy="8" r="1.6" fill="${color}"/><circle class="spark-ripple" cx="33" cy="8" r="1.6" fill="none" stroke="${color}" stroke-width="0.9"/></svg>`;
     }
-    const valid = points.map(v => (v > 0 ? v : 1000));
-    const min = Math.min(...valid);
-    const max = Math.max(...valid);
-    const span = Math.max(10, max - min);
-    const pts = valid.map((v, i) => {
-      const x = 1 + (i / (valid.length - 1)) * 30;
-      const y = 11.5 - ((v - min) / span) * 9.5;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    return `<svg class="ticker-spark" viewBox="0 0 32 13"><polyline fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
+    // 仅用正常(>0)延迟计算缩放范围，避免偶发超时把正常波动压扁
+    const normals = points.filter(v => typeof v === 'number' && v > 0);
+    const min = normals.length ? Math.min(...normals) : 0;
+    const max = normals.length ? Math.max(...normals) : 100;
+    const span = Math.max(12, max - min);
+
+    const coords = [];
+    const timeoutDots = [];
+    points.forEach((v, i) => {
+      const x = 1 + (i / (points.length - 1)) * 32;
+      if (v === 0) {
+        coords.push([x, 2]);
+        timeoutDots.push(`<circle cx="${x.toFixed(1)}" cy="2" r="1.3" fill="#ff453a"/>`);
+      } else {
+        const y = 13 - ((v - min) / span) * 10;
+        coords.push([x, y]);
+      }
+    });
+
+    const linePath = buildSmoothPath(coords);
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const areaPath = `${linePath} L ${last[0].toFixed(1)},14.5 L ${first[0].toFixed(1)},14.5 Z`;
+    const gid = `sg${++sparkGradSeq}`;
+
+    return `<svg class="ticker-spark" viewBox="0 0 38 15">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${color}" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#${gid})"/>
+      <path d="${linePath}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${timeoutDots.join('')}
+      <circle class="spark-ripple" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="1.6" fill="none" stroke="${color}" stroke-width="0.9"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="1.6" fill="${color}"/>
+    </svg>`;
   }
 
   function renderNodeTicker() {

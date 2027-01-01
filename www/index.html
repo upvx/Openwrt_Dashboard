@@ -422,8 +422,22 @@
             </div>
           </div>
           <svg class="oc-spark" id="ocSpark" viewBox="0 0 240 28" preserveAspectRatio="none">
-            <polyline id="ocSparkDown" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="0,26 240,26"></polyline>
-            <polyline id="ocSparkUp" fill="none" stroke="#30d158" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" points="0,26 240,26"></polyline>
+            <defs>
+              <linearGradient id="ocDownGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.26"/>
+                <stop offset="100%" stop-color="#0a84ff" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="ocUpGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#30d158" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#30d158" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path id="ocSparkDownArea" fill="url(#ocDownGrad)" d=""></path>
+            <path id="ocSparkUpArea" fill="url(#ocUpGrad)" d=""></path>
+            <path id="ocSparkDown" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M 0,26 L 236,26"></path>
+            <path id="ocSparkUp" fill="none" stroke="#30d158" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" d="M 0,26 L 236,26"></path>
+            <circle class="spark-ripple" id="ocSparkDotRipple" cx="236" cy="26" r="2.2" fill="none" stroke="#0a84ff" stroke-width="1.1"></circle>
+            <circle id="ocSparkDot" cx="236" cy="26" r="2.2" fill="#0a84ff"></circle>
           </svg>
         </div>
       </div>
@@ -473,8 +487,22 @@
             </div>
           </div>
           <svg class="oc-spark" id="owSpark" viewBox="0 0 240 28" preserveAspectRatio="none">
-            <polyline id="owSparkCpu" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="0,26 240,26"></polyline>
-            <polyline id="owSparkTemp" fill="none" stroke="#ff9f0a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" points="0,26 240,26"></polyline>
+            <defs>
+              <linearGradient id="owCpuGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#0a84ff" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="owTempGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ff9f0a" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#ff9f0a" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path id="owSparkCpuArea" fill="url(#owCpuGrad)" d=""></path>
+            <path id="owSparkTempArea" fill="url(#owTempGrad)" d=""></path>
+            <path id="owSparkCpu" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M 0,26 L 236,26"></path>
+            <path id="owSparkTemp" fill="none" stroke="#ff9f0a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" d="M 0,26 L 236,26"></path>
+            <circle class="spark-ripple" id="owSparkDotRipple" cx="236" cy="26" r="2.2" fill="none" stroke="#0a84ff" stroke-width="1.1"></circle>
+            <circle id="owSparkDot" cx="236" cy="26" r="2.2" fill="#0a84ff"></circle>
           </svg>
         </div>
       </div>

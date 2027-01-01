@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.1.1';
+  const APP_VERSION = '2.1.2';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -1193,6 +1193,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>行情与趋势图全面升级</strong>：折线升级为二次贝塞尔平滑曲线 + 底部渐变面积填充 + 末端实时水波扩散圆点动画，并修复偶发超时压扁正常延迟曲线的问题。</li>
           <li><strong>常用站点分组与拖拽排序</strong>：支持自定义分组（如 常用网站 / 内网服务 / AI 工具）与按住 <code>⋮⋮</code> 拖拽排序，同时修复更新检测缓存比对问题。</li>
           <li><strong>时钟与日期增强</strong>：支持在设置中自由开关主时钟秒数显示，日期行新增年份展示。</li>
           <li><strong>股票行情条与金融快讯</strong>：顶部展示活跃节点延迟涨跌（↑/↓/→）、迷你趋势折线与区域/全网行情快讯，自动过滤机场信息伪节点，支持定时轻测速。</li>

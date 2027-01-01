@@ -258,11 +258,22 @@
 .ticker-delay.flat { color: rgba(245, 245, 247, 0.72); }
 
 .ticker-spark {
-  width: 32px;
-  height: 13px;
+  width: 38px;
+  height: 15px;
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
+  overflow: visible;
+}
+
+@keyframes sparkRipple {
+  0% { transform: scale(1); opacity: 0.75; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.spark-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* 单行金融风格行情快讯轮播 */

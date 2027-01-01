@@ -397,6 +397,26 @@
     el.className = val === 0 ? 'ok' : val < 5 ? 'warn' : 'err';
   }
 
+  // 平滑曲线 + 面积路径生成器
+  function buildCardCurve(arr, maxVal, width = 236) {
+    const coords = arr.map((v, i) => [
+      (i / (arr.length - 1)) * width,
+      26 - Math.min(1, Math.max(0, v) / maxVal) * 23
+    ]);
+    let line = `M ${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+    for (let i = 0; i < coords.length - 1; i++) {
+      const [x0, y0] = coords[i];
+      const [x1, y1] = coords[i + 1];
+      const mx = ((x0 + x1) / 2).toFixed(1);
+      const my = ((y0 + y1) / 2).toFixed(1);
+      line += i === 0 ? ` L ${mx},${my}` : ` Q ${x0.toFixed(1)},${y0.toFixed(1)} ${mx},${my}`;
+    }
+    const last = coords[coords.length - 1];
+    line += ` L ${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+    const area = `${line} L ${last[0].toFixed(1)},28 L 0,28 Z`;
+    return { line, area, last };
+  }
+
   // 1. 拉取设备实时状态 + CPU/温度趋势图
   const OW_SPARK_MAX = 24;
   const cpuHistory = new Array(OW_SPARK_MAX).fill(0);
@@ -405,13 +425,20 @@
     const cpuEl = document.getElementById('owSparkCpu');
     const tempEl = document.getElementById('owSparkTemp');
     if (!cpuEl || !tempEl) return;
-    const toPts = (arr, maxVal) => arr.map((v, i) => {
-      const x = (i / (OW_SPARK_MAX - 1)) * 240;
-      const y = 26 - Math.min(1, Math.max(0, v) / maxVal) * 23;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    cpuEl.setAttribute('points', toPts(cpuHistory, 100));
-    tempEl.setAttribute('points', toPts(tempHistory, 100));
+    const cpuC = buildCardCurve(cpuHistory, 100);
+    const tempC = buildCardCurve(tempHistory, 100);
+    cpuEl.setAttribute('d', cpuC.line);
+    document.getElementById('owSparkCpuArea')?.setAttribute('d', cpuC.area);
+    tempEl.setAttribute('d', tempC.line);
+    document.getElementById('owSparkTempArea')?.setAttribute('d', tempC.area);
+    const dot = document.getElementById('owSparkDot');
+    const rip = document.getElementById('owSparkDotRipple');
+    if (dot && rip) {
+      dot.setAttribute('cx', cpuC.last[0].toFixed(1));
+      dot.setAttribute('cy', cpuC.last[1].toFixed(1));
+      rip.setAttribute('cx', cpuC.last[0].toFixed(1));
+      rip.setAttribute('cy', cpuC.last[1].toFixed(1));
+    }
   }
 
   async function fetchOpenWrt() {
@@ -474,13 +501,20 @@
     const upEl = document.getElementById('ocSparkUp');
     if (!downEl || !upEl) return;
     const peak = Math.max(1024, ...downHistory, ...upHistory);
-    const toPts = (arr) => arr.map((v, i) => {
-      const x = (i / (SPARK_MAX - 1)) * 240;
-      const y = 26 - Math.min(1, v / peak) * 23;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    downEl.setAttribute('points', toPts(downHistory));
-    upEl.setAttribute('points', toPts(upHistory));
+    const downC = buildCardCurve(downHistory, peak);
+    const upC = buildCardCurve(upHistory, peak);
+    downEl.setAttribute('d', downC.line);
+    document.getElementById('ocSparkDownArea')?.setAttribute('d', downC.area);
+    upEl.setAttribute('d', upC.line);
+    document.getElementById('ocSparkUpArea')?.setAttribute('d', upC.area);
+    const dot = document.getElementById('ocSparkDot');
+    const rip = document.getElementById('ocSparkDotRipple');
+    if (dot && rip) {
+      dot.setAttribute('cx', downC.last[0].toFixed(1));
+      dot.setAttribute('cy', downC.last[1].toFixed(1));
+      rip.setAttribute('cx', downC.last[0].toFixed(1));
+      rip.setAttribute('cy', downC.last[1].toFixed(1));
+    }
   }
 
   document.getElementById('ocMode').addEventListener('click', async () => {
