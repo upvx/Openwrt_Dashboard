@@ -1,0 +1,28 @@
+name: Release Chrome Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package Chrome Extension ZIP
+        run: |
+          cd www
+          zip -r "../Shihatsu_Dash-${GITHUB_REF_NAME}-chrome-extension.zip" .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "始発駅 · Shihatsu_Dash ${GITHUB_REF_NAME}"
+          generate_release_notes: true
+          files: "Shihatsu_Dash-${GITHUB_REF_NAME}-chrome-extension.zip"
