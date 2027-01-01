@@ -54,3 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/upvx/Openwrt_Dashboard/main/install
 ```
 
 安装完成后访问 `http://<路由器IP>:18080/` 即可使用。
+
+## 📄 开源协议与署名说明
+
+本项目采用 [MIT License](./LICENSE) 开源，欢迎个人自用、学习与二次开发。
+
+若你在自己的项目、主题或文章中复用本项目的代码或特色设计（包括但不限于**股票行情条风格的节点延迟涨跌与折线趋势展示**、**双栏对称实时趋势监控卡片**、**动态天气背景特效**等），请遵守开源协议并**在显著位置保留原作者署名及本仓库链接**，例如：
+
+```markdown
+部分设计/代码参考自 [OpenWrt_Dashboard](https://github.com/upvx/Openwrt_Dashboard) by upvx
+```
