@@ -194,6 +194,7 @@
       grid-template-columns: 1fr 1.15fr;
       gap: 16px;
     }
+    .grid-2.single-col { grid-template-columns: 1fr; }
     @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
 
     .panel { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -396,13 +397,13 @@
       <button class="search-btn" type="submit">搜索</button>
     </form>
 
-    <!-- OpenClash 与 OpenWrt 实时状态 -->
-    <div class="grid-2">
+    <!-- 代理内核与设备实时状态 -->
+    <div class="grid-2" id="mainGrid">
       <div class="glass panel">
         <div class="panel-head">
           <div class="panel-title">
             <span class="dot" id="ocDot"></span>
-            <span>OpenClash</span>
+            <span id="ocTitle">OpenClash</span>
             <button class="badge" id="ocMode" type="button" title="点击切换运行模式 (Rule / Global / Direct)">连接中</button>
           </div>
           <div style="display:flex; gap:6px;">
@@ -427,7 +428,7 @@
         </div>
       </div>
 
-      <div class="glass panel">
+      <div class="glass panel" id="routerPanel">
         <div class="panel-head">
           <div class="panel-title">
             <span class="dot" id="owDot"></span>
@@ -522,6 +523,10 @@
     const DEFAULT_ROUTER_CONFIG = {
       mode: 'auto', // 'auto' | 'custom'
       name: 'OpenWrt',
+      proxyName: 'OpenClash',
+      clashApiUrl: '',
+      sysinfoUrl: '',
+      showRouterCard: true,
       uhttpdPort: 8080,
       clashPort: 9090,
       showAdminLink: true,
@@ -551,12 +556,34 @@
 
     function getUhttpdPort() { return Number(ROUTER_CONFIG.uhttpdPort) || 8080; }
     function getClashPort() { return Number(ROUTER_CONFIG.clashPort) || 9090; }
+    function getClashApiBase() {
+      const custom = (ROUTER_CONFIG.clashApiUrl || '').trim().replace(/\/+$/, '');
+      if (custom) return custom;
+      return `http://${ROUTER_HOST}:${getClashPort()}`;
+    }
+    function getSysinfoUrl() {
+      const custom = (ROUTER_CONFIG.sysinfoUrl || '').trim();
+      if (custom) return custom;
+      if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+        return '/cgi-bin/sysinfo';
+      }
+      return `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/sysinfo`;
+    }
 
     function applyRouterConfig() {
       const modelEl = document.getElementById('owModel');
+      const ocTitleEl = document.getElementById('ocTitle');
       const glLink = document.getElementById('glAdminLink');
       const luciLink = document.getElementById('luciLink');
       const zashLink = document.getElementById('zashboardLink');
+      const routerPanel = document.getElementById('routerPanel');
+      const mainGrid = document.getElementById('mainGrid');
+
+      if (ocTitleEl) ocTitleEl.textContent = (ROUTER_CONFIG.proxyName || 'OpenClash').trim();
+
+      const showCard = ROUTER_CONFIG.showRouterCard !== false;
+      if (routerPanel) routerPanel.style.display = showCard ? '' : 'none';
+      if (mainGrid) mainGrid.classList.toggle('single-col', !showCard);
 
       if (ROUTER_CONFIG.mode === 'custom' && ROUTER_CONFIG.name.trim()) {
         modelEl.textContent = ROUTER_CONFIG.name.trim();
@@ -573,7 +600,7 @@
       }
 
       luciLink.href = (ROUTER_CONFIG.luciUrl || '').trim() || `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/luci/`;
-      zashLink.href = `http://${ROUTER_HOST}:${getClashPort()}/ui/zashboard/`;
+      zashLink.href = `${getClashApiBase()}/ui/zashboard/`;
     }
     applyRouterConfig();
 
@@ -757,12 +784,14 @@
         renderBookmarks();
       },
       getRouterConfig: () => ROUTER_CONFIG,
+      getClashApiBase,
       saveRouterConfig: (cfg) => {
         ROUTER_CONFIG = Object.assign({}, DEFAULT_ROUTER_CONFIG, cfg);
         localStorage.setItem('nav_router_config', JSON.stringify(ROUTER_CONFIG));
         applyRouterConfig();
         fetchOpenWrt();
         fetchClashStatus();
+        window.dispatchEvent(new CustomEvent('clash:config-updated'));
       },
       getDetectedModel: () => detectedRouterModel
     };
@@ -825,9 +854,10 @@
     }
 
     async function fetchOpenWrt() {
+      if (ROUTER_CONFIG.showRouterCard === false) return;
       const dot = document.getElementById('owDot');
       try {
-        const res = await fetch(`http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/sysinfo`);
+        const res = await fetch(getSysinfoUrl());
         if (!res.ok) throw new Error();
         const d = await res.json();
         dot.className = 'dot online';
@@ -899,7 +929,7 @@
     document.getElementById('ocMode').addEventListener('click', async () => {
       const modes = ['rule', 'global', 'direct'];
       const nextMode = modes[(modes.indexOf(currentClashMode) + 1) % modes.length];
-      const apiBase = `http://${ROUTER_HOST}:${getClashPort()}`;
+      const apiBase = getClashApiBase();
       const secret = getSecret();
       const headers = { ...(secret ? { Authorization: `Bearer ${secret}` } : {}), 'Content-Type': 'application/json' };
       try {
@@ -922,7 +952,7 @@
     });
 
     async function fetchClashStatus() {
-      const apiBase = `http://${ROUTER_HOST}:${getClashPort()}`;
+      const apiBase = getClashApiBase();
       const secret = getSecret();
       const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
       const dot = document.getElementById('ocDot');
@@ -970,7 +1000,7 @@
 
     // 3. 拉取策略组
     async function fetchPolicies() {
-      const apiBase = `http://${ROUTER_HOST}:${getClashPort()}`;
+      const apiBase = getClashApiBase();
       const secret = getSecret();
       const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
 

@@ -4,6 +4,13 @@
   const BING_RANDOM_URL = 'https://bing.biturl.top/?resolution=1920&format=image&index=random&mkt=zh-CN';
   const PICSUM_URL = 'https://picsum.photos/1920/1080';
 
+  const PROXY_PRESETS = [
+    { id: 'openclash', label: 'OpenClash (路由器)', proxyName: 'OpenClash', clashApiUrl: '', clashPort: 9090 },
+    { id: 'mihomo', label: 'Mihomo / Clash Verge (本机)', proxyName: 'Mihomo', clashApiUrl: 'http://127.0.0.1:9097', clashPort: 9097 },
+    { id: 'sparkle', label: 'Sparkle (本机)', proxyName: 'Sparkle', clashApiUrl: 'http://127.0.0.1:9090', clashPort: 9090 },
+    { id: 'flclash', label: 'FlClash (本机)', proxyName: 'FlClash', clashApiUrl: 'http://127.0.0.1:9090', clashPort: 9090 }
+  ];
+
   const ROUTER_PRESETS = [
     { id: 'auto', label: '自动识别 (OpenWrt)', mode: 'auto', name: 'OpenWrt', showAdminLink: false, adminLabel: '管理后台' },
     { id: 'mt3600be', label: 'GL.iNet MT3600BE', mode: 'custom', name: 'MT3600BE', showAdminLink: true, adminLabel: 'GL.iNet' },
@@ -181,7 +188,7 @@
         <button class="s-tab active" data-tab="engines" type="button">搜索引擎</button>
         <button class="s-tab" data-tab="bookmarks" type="button">常用站点</button>
         <button class="s-tab" data-tab="openclash" type="button">OpenClash 卡片</button>
-        <button class="s-tab" data-tab="router" type="button">路由器</button>
+        <button class="s-tab" data-tab="router" type="button">内核与设备</button>
         <button class="s-tab" data-tab="appearance" type="button">壁纸与特效</button>
       </div>
       <div class="s-body" id="sBody"></div>
@@ -584,17 +591,41 @@
     });
   }
 
-  // --- 3. 路由器 Tab ---
+  // --- 3. 代理内核与设备 Tab ---
   function renderRouterTab(body) {
     const cfg = window.NavApp.getRouterConfig();
     const detected = window.NavApp.getDetectedModel();
 
     body.innerHTML = `
       <div class="s-group">
-        <div class="s-group-title">快速选择路由器型号</div>
-        <div class="s-group-desc">
-          支持自动从 OpenWrt 系统读取设备型号${detected ? `（当前检测到：${esc(detected)}）` : ''}，或手动选择/自定义任意路由器。
+        <div class="s-group-title">代理客户端预设（支持路由器与本机电脑）</div>
+        <div class="s-group-desc">支持 OpenClash、Mihomo / Clash Verge、Sparkle、FlClash 等兼容 Clash API 的客户端。本机使用请在客户端中开启外部控制（External Controller）。</div>
+        <div class="s-chips" id="proxyPresets">
+          ${PROXY_PRESETS.map(p => `
+            <button class="s-chip ${(cfg.proxyName === p.proxyName && (cfg.clashApiUrl || '') === p.clashApiUrl) ? 'active' : ''}" data-proxy="${p.id}" type="button">${esc(p.label)}</button>
+          `).join('')}
         </div>
+        <div class="s-form-grid">
+          <div class="s-field">
+            <label class="s-label">左侧代理卡片名称</label>
+            <input class="s-input" id="rtProxyName" placeholder="例如：OpenClash / Mihomo / Sparkle / FlClash" value="${esc(cfg.proxyName || 'OpenClash')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">外部控制 API 地址（留空默认 http://当前IP:端口）</label>
+            <input class="s-input" id="rtClashApiUrl" placeholder="例如：http://127.0.0.1:9090" value="${esc(cfg.clashApiUrl || '')}" />
+          </div>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">右侧设备型号预设</div>
+        <div class="s-group-desc">
+          支持自动识别 OpenWrt 路由器或本机电脑${detected ? `（当前检测到：${esc(detected)}）` : ''}，也可以关闭右侧设备卡片仅保留代理面板。
+        </div>
+        <label class="s-switch-row">
+          <span>显示右侧设备状态监控卡片</span>
+          <input type="checkbox" id="rtShowCard" ${cfg.showRouterCard !== false ? 'checked' : ''} />
+        </label>
         <div class="s-chips" id="routerPresets">
           ${ROUTER_PRESETS.map(p => `
             <button class="s-chip ${(cfg.mode === p.mode && (p.mode === 'auto' || cfg.name === p.name)) ? 'active' : ''}" data-preset="${p.id}" type="button">${esc(p.label)}</button>
@@ -613,15 +644,15 @@
             </select>
           </div>
           <div class="s-field">
-            <label class="s-label">路由器显示名称</label>
-            <input class="s-input" id="rtName" placeholder="例如：OpenWrt / MT3600BE" value="${esc(cfg.name)}" />
+            <label class="s-label">设备显示名称</label>
+            <input class="s-input" id="rtName" placeholder="例如：OpenWrt / MT3600BE / My PC" value="${esc(cfg.name)}" />
           </div>
           <div class="s-field">
             <label class="s-label">uhttpd / sysinfo 端口</label>
             <input class="s-input" id="rtUhttpdPort" type="number" value="${esc(cfg.uhttpdPort)}" />
           </div>
           <div class="s-field">
-            <label class="s-label">OpenClash API 端口</label>
+            <label class="s-label">代理 API 默认端口</label>
             <input class="s-input" id="rtClashPort" type="number" value="${esc(cfg.clashPort)}" />
           </div>
           <div class="s-field full">
@@ -644,10 +675,24 @@
           </div>
         </div>
         <div class="s-btn-row">
-          <button class="s-btn primary" id="rtSaveBtn" type="button">保存路由器配置</button>
+          <button class="s-btn primary" id="rtSaveBtn" type="button">保存配置</button>
         </div>
       </div>
     `;
+
+    document.getElementById('proxyPresets').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-proxy]');
+      if (!btn) return;
+      const p = PROXY_PRESETS.find(x => x.id === btn.dataset.proxy);
+      if (!p) return;
+      window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
+        proxyName: p.proxyName,
+        clashApiUrl: p.clashApiUrl,
+        clashPort: p.clashPort
+      }));
+      toast(`已切换为 ${p.label}`);
+      renderBody();
+    });
 
     document.getElementById('routerPresets').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-preset]');
@@ -666,6 +711,9 @@
 
     document.getElementById('rtSaveBtn').addEventListener('click', () => {
       window.NavApp.saveRouterConfig({
+        proxyName: document.getElementById('rtProxyName').value.trim() || 'OpenClash',
+        clashApiUrl: document.getElementById('rtClashApiUrl').value.trim(),
+        showRouterCard: document.getElementById('rtShowCard').checked,
         mode: document.getElementById('rtMode').value,
         name: document.getElementById('rtName').value.trim() || 'OpenWrt',
         uhttpdPort: Number(document.getElementById('rtUhttpdPort').value) || 8080,
@@ -675,7 +723,7 @@
         adminUrl: document.getElementById('rtAdminUrl').value.trim(),
         luciUrl: document.getElementById('rtLuciUrl').value.trim()
       });
-      toast('路由器配置已保存');
+      toast('内核与设备配置已保存');
       renderBody();
     });
   }

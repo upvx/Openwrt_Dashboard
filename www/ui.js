@@ -1,7 +1,10 @@
 ﻿(function () {
-  const API_BASE = location.protocol === 'https:'
-    ? '/api/clash'
-    : `http://${location.hostname || '192.168.8.1'}:9090`;
+  const getApiBase = () => {
+    if (window.NavApp?.getClashApiBase) return window.NavApp.getClashApiBase();
+    return location.protocol === 'https:'
+      ? '/api/clash'
+      : `http://${location.hostname || '192.168.8.1'}:9090`;
+  };
   const TEST_URL = 'http://www.gstatic.com/generate_204';
 
   let proxiesCache = {};
@@ -196,7 +199,7 @@
   async function pingGroup(groupName, btnEl) {
     if (btnEl) btnEl.textContent = '测速中...';
     try {
-      await fetch(`${API_BASE}/group/${encodeURIComponent(groupName)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
+      await fetch(`${getApiBase()}/group/${encodeURIComponent(groupName)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
         headers: getHeaders()
       });
       await loadPolicies();
@@ -218,7 +221,7 @@
     if (!targets.size) return;
     if (!silent) pingAllBtn.textContent = '测速中...';
     await Promise.all([...targets].map(name =>
-      fetch(`${API_BASE}/proxies/${encodeURIComponent(name)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
+      fetch(`${getApiBase()}/proxies/${encodeURIComponent(name)}/delay?url=${encodeURIComponent(TEST_URL)}&timeout=3000`, {
         headers: getHeaders()
       }).catch(() => {})
     ));
@@ -238,7 +241,7 @@
 
   async function loadPolicies() {
     try {
-      const res = await fetch(`${API_BASE}/proxies`, { headers: getHeaders() });
+      const res = await fetch(`${getApiBase()}/proxies`, { headers: getHeaders() });
       if (!res.ok) throw new Error();
       const data = await res.json();
       proxiesCache = data.proxies || {};
@@ -293,7 +296,7 @@
               e.stopPropagation();
               closeAllMenus();
               try {
-                const putRes = await fetch(`${API_BASE}/proxies/${encodeURIComponent(g.name)}`, {
+                const putRes = await fetch(`${getApiBase()}/proxies/${encodeURIComponent(g.name)}`, {
                   method: 'PUT',
                   headers: { ...getHeaders(), 'Content-Type': 'application/json' },
                   body: JSON.stringify({ name: node })
@@ -604,6 +607,7 @@
     }
   };
 
+  window.addEventListener('clash:config-updated', () => loadPolicies());
   setupAutoPing();
   loadPolicies();
 })();

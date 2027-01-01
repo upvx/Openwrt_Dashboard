@@ -41,11 +41,14 @@ Openwrt_Dashboard/
 │   └── sysinfo          # 轻量 OpenWrt 硬件与型号采集 CGI 脚本
 ├── nginx/
 │   └── nav.conf         # Nginx 18080 端口站点配置
-├── install.sh           # 一键安装 / 更新脚本（支持原子替换）
+├── local-server.py      # 零依赖桌面端本地服务（支持 Windows / macOS / Linux）
+├── install.sh           # OpenWrt 一键安装 / 更新脚本（支持原子替换）
 └── README.MD
 ```
 
-## 🚀 一键安装 / 更新
+## 🚀 部署方式
+
+### 方式一：OpenWrt / GL.iNet 路由器一键安装 / 更新
 
 SSH 登录路由器后执行：
 
@@ -54,6 +57,18 @@ curl -fsSL https://raw.githubusercontent.com/upvx/Openwrt_Dashboard/main/install
 ```
 
 安装完成后访问 `http://<路由器IP>:18080/` 即可使用。
+
+### 方式二：个人电脑本机部署（Mihomo / Clash Verge / Sparkle / FlClash）
+
+无需安装任何第三方依赖，克隆或下载本仓库后，在项目根目录运行内置 Python 3 本地服务：
+
+```sh
+python local-server.py
+```
+
+1. 浏览器访问 `http://127.0.0.1:18080/`（支持 `--port` 自定义端口），右侧设备监控卡片会自动读取本机电脑的 CPU、内存与运行时间。
+2. 在 **Mihomo / Clash Verge / Sparkle / FlClash** 客户端中开启 **外部控制（External Controller）**（如 `127.0.0.1:9090` 或 `127.0.0.1:9097`）。
+3. 点击页面右上角圆形设置图标 → **「内核与设备」**，一键选择 `Mihomo / Clash Verge`、`Sparkle` 或 `FlClash` 预设（或手动填写外部控制 API 地址与密钥），左侧卡片名称、实时速率、节点行情条与策略组即可立即生效；如果不需要右侧本机硬件卡片，也可在此处一键隐藏。
 
 ## 📄 开源协议与署名说明
 
