@@ -244,7 +244,7 @@
     .stat-val { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
     /* OpenWrt 进度条与内核报错栏 */
-    .bar-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .bar-wrap { display: flex; flex-direction: column; gap: 10px; flex: 1; justify-content: space-between; }
     .bar-item { display: flex; flex-direction: column; gap: 5px; }
     .bar-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
     .bar-meta strong { color: var(--text); font-weight: 500; }
@@ -462,6 +462,19 @@
             <div class="sys-chip"><span>60m</span><strong id="err60m">--</strong></div>
             <div class="sys-chip"><span>24h</span><strong id="err24h">--</strong></div>
           </div>
+        </div>
+        <div class="oc-spark-wrap">
+          <div class="oc-spark-head">
+            <span>CPU / 温度趋势</span>
+            <div class="oc-spark-legend">
+              <span><i style="background:#0a84ff;"></i>CPU</span>
+              <span><i style="background:#ff9f0a;"></i>温度</span>
+            </div>
+          </div>
+          <svg class="oc-spark" id="owSpark" viewBox="0 0 240 28" preserveAspectRatio="none">
+            <polyline id="owSparkCpu" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="0,26 240,26"></polyline>
+            <polyline id="owSparkTemp" fill="none" stroke="#ff9f0a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" points="0,26 240,26"></polyline>
+          </svg>
         </div>
       </div>
     </div>
@@ -794,7 +807,23 @@
       el.className = val === 0 ? 'ok' : val < 5 ? 'warn' : 'err';
     }
 
-    // 1. 拉取 OpenWrt 实时状态
+    // 1. 拉取 OpenWrt 实时状态 + CPU/温度趋势图
+    const OW_SPARK_MAX = 24;
+    const cpuHistory = new Array(OW_SPARK_MAX).fill(0);
+    const tempHistory = new Array(OW_SPARK_MAX).fill(0);
+    function updateOwSparkline() {
+      const cpuEl = document.getElementById('owSparkCpu');
+      const tempEl = document.getElementById('owSparkTemp');
+      if (!cpuEl || !tempEl) return;
+      const toPts = (arr, maxVal) => arr.map((v, i) => {
+        const x = (i / (OW_SPARK_MAX - 1)) * 240;
+        const y = 26 - Math.min(1, Math.max(0, v) / maxVal) * 23;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      cpuEl.setAttribute('points', toPts(cpuHistory, 100));
+      tempEl.setAttribute('points', toPts(tempHistory, 100));
+    }
+
     async function fetchOpenWrt() {
       const dot = document.getElementById('owDot');
       try {
@@ -837,6 +866,10 @@
         setErrBadge('err1m', d.err1m);
         setErrBadge('err60m', d.err60m);
         setErrBadge('err24h', d.err24h);
+
+        cpuHistory.push(Number(d.cpu) || 0); cpuHistory.shift();
+        tempHistory.push(Number(d.temp) || 0); tempHistory.shift();
+        updateOwSparkline();
       } catch {
         dot.className = 'dot offline';
       }

@@ -696,6 +696,10 @@
             <button class="s-chip ${fxMode === opt.id ? 'active' : ''}" data-fx="${opt.id}" type="button">${esc(opt.label)}</button>
           `).join('')}
         </div>
+        <label class="s-switch-row" style="margin-top:4px;">
+          <span>显示顶部股票风格节点延迟行情条</span>
+          <input type="checkbox" id="tickerToggle" ${window.NodeTicker?.isEnabled() !== false ? 'checked' : ''} />
+        </label>
       </div>
 
       <div class="s-group">
@@ -816,6 +820,13 @@
       window.WeatherFX.setMode(btn.dataset.fx);
       toast(`天气特效已切换为：${btn.textContent}`);
       renderBody();
+    });
+
+    document.getElementById('tickerToggle')?.addEventListener('change', (e) => {
+      if (window.NodeTicker) {
+        window.NodeTicker.setEnabled(e.target.checked);
+        toast(e.target.checked ? '已开启节点延迟行情条' : '已隐藏节点延迟行情条');
+      }
     });
 
     const BACKUP_KEYS = [

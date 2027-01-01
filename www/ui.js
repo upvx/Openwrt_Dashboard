@@ -235,6 +235,7 @@
       if (!res.ok) throw new Error();
       const data = await res.json();
       proxiesCache = data.proxies || {};
+      renderNodeTicker();
 
       const groups = Object.values(proxiesCache).filter(
         p => ['Selector', 'URLTest', 'Fallback', 'LoadBalance'].includes(p.type) && p.name !== 'GLOBAL'
@@ -319,6 +320,120 @@
       extGrid.innerHTML = '<div class="glass policy-card" style="color:var(--text-sub);font-size:13px;">无法加载策略组（请点击上方「密钥」填写 Secret）</div>';
     }
   }
+
+  const TICKER_KEY = 'nav_ticker_enabled';
+  const isTickerEnabled = () => localStorage.getItem(TICKER_KEY) !== 'false';
+
+  const tickerEl = document.createElement('div');
+  tickerEl.className = 'node-ticker hidden';
+  tickerEl.id = 'nodeTicker';
+  tickerEl.title = '点击刷新活跃节点延迟（悬停可暂停滚动）';
+  const headerEl = document.querySelector('.header');
+  if (headerEl) headerEl.appendChild(tickerEl);
+
+  tickerEl.addEventListener('click', () => pingActiveNodes(false));
+
+  function buildTickerSpark(points, color) {
+    if (!points || points.length < 2) {
+      return `<svg class="ticker-spark" viewBox="0 0 32 13"><line x1="1" y1="7" x2="31" y2="7" stroke="${color}" stroke-width="1.3" opacity="0.55"/></svg>`;
+    }
+    const valid = points.map(v => (v > 0 ? v : 1000));
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    const span = Math.max(10, max - min);
+    const pts = valid.map((v, i) => {
+      const x = 1 + (i / (valid.length - 1)) * 30;
+      const y = 11.5 - ((v - min) / span) * 9.5;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg class="ticker-spark" viewBox="0 0 32 13"><polyline fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
+  }
+
+  function renderNodeTicker() {
+    if (!isTickerEnabled()) {
+      tickerEl.classList.add('hidden');
+      return;
+    }
+    const activeNodes = [];
+    const seen = new Set();
+    Object.values(proxiesCache).forEach(p => {
+      if (['Selector', 'URLTest', 'Fallback', 'LoadBalance'].includes(p.type) && p.now && !['DIRECT', 'REJECT', 'PASS'].includes(p.now)) {
+        let cur = p.now, d = 0;
+        while (proxiesCache[cur]?.now && d < 4) { cur = proxiesCache[cur].now; d++; }
+        if (cur && !seen.has(cur) && !['DIRECT', 'REJECT', 'PASS'].includes(cur)) {
+          seen.add(cur);
+          activeNodes.push(cur);
+        }
+      }
+    });
+
+    if (!activeNodes.length) {
+      tickerEl.classList.add('hidden');
+      return;
+    }
+
+    const itemsHtml = activeNodes.map(name => {
+      const p = proxiesCache[name];
+      const hist = (p?.history || []).slice(-10).map(h => h.delay);
+      const cur = hist.length ? hist[hist.length - 1] : null;
+      const prev = hist.length >= 2 ? hist[hist.length - 2] : null;
+
+      let cls = 'flat';
+      let label = '--';
+      let color = '#98989d';
+
+      if (cur === 0) {
+        cls = 'bad';
+        label = '超时';
+        color = '#ff453a';
+      } else if (typeof cur === 'number') {
+        if (typeof prev === 'number' && prev > 0) {
+          const diff = cur - prev;
+          if (diff < -2) {
+            cls = 'down';
+            label = `${cur}ms ↓`;
+            color = '#30d158';
+          } else if (diff > 2) {
+            cls = 'up';
+            label = `${cur}ms ↑`;
+            color = cur >= 350 ? '#ff453a' : '#ff9f0a';
+          } else {
+            cls = 'flat';
+            label = `${cur}ms`;
+            color = '#30d158';
+          }
+        } else {
+          cls = cur < 200 ? 'down' : cur < 450 ? 'up' : 'bad';
+          label = `${cur}ms`;
+          color = cur < 200 ? '#30d158' : cur < 450 ? '#ff9f0a' : '#ff453a';
+        }
+      }
+
+      return `<span class="ticker-item"><span class="ticker-name">${formatNodeHtml(name)}</span><span class="ticker-delay ${cls}">${label}</span>${buildTickerSpark(hist, color)}</span>`;
+    }).join('');
+
+    tickerEl.classList.remove('hidden', 'scrolling');
+    tickerEl.innerHTML = `<div class="ticker-track">${itemsHtml}</div>`;
+
+    requestAnimationFrame(() => {
+      const track = tickerEl.querySelector('.ticker-track');
+      if (!track) return;
+      if (track.scrollWidth > tickerEl.clientWidth - 12) {
+        track.innerHTML = itemsHtml + itemsHtml;
+        const dur = Math.max(18, Math.round(activeNodes.length * 4.2));
+        tickerEl.style.setProperty('--ticker-dur', `${dur}s`);
+        tickerEl.classList.add('scrolling');
+      }
+    });
+  }
+
+  window.NodeTicker = {
+    isEnabled: isTickerEnabled,
+    setEnabled: (val) => {
+      localStorage.setItem(TICKER_KEY, val ? 'true' : 'false');
+      renderNodeTicker();
+    }
+  };
 
   loadPolicies();
 })();
