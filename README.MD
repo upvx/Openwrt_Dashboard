@@ -33,7 +33,9 @@
 ```text
 Shihatsu_Dash/
 ├── www/
-│   ├── index.html       # 主页面与核心状态逻辑
+│   ├── index.html       # 主页面结构与样式
+│   ├── app.js           # 核心状态逻辑（外置脚本，兼容 Manifest V3）
+│   ├── manifest.json    # Chrome / Edge / Chromium 新标签页扩展配置
 │   ├── bg.css           # 壁纸变量与背景画布层级
 │   ├── extra.css/js     # 时钟、世界时间与 7 天天气
 │   ├── ui.css/js        # 毛玻璃策略组下拉、测速与弹窗
@@ -72,6 +74,14 @@ python local-server.py
 1. 浏览器访问 `http://127.0.0.1:18080/`（支持 `--port` 自定义端口），右侧设备监控卡片会自动读取本机电脑的 CPU、内存与运行时间。
 2. 在 **Mihomo / Clash Verge / Sparkle / FlClash** 客户端中开启 **外部控制（External Controller）**（如 `127.0.0.1:9090` 或 `127.0.0.1:9097`）。
 3. 点击页面右上角圆形设置图标 → **「内核与设备」**，一键选择 `Mihomo / Clash Verge`、`Sparkle` 或 `FlClash` 预设（或手动填写外部控制 API 地址与密钥），左侧卡片名称、实时速率、节点行情条与策略组即可立即生效；如果不需要右侧本机硬件卡片，也可在此处一键隐藏。
+
+### 方式三：Chrome / Edge / Chromium 浏览器新标签页扩展（Manifest V3）
+
+无需启动任何后台服务，直接将 `www/` 目录加载为浏览器新标签页插件：
+
+1. 下载并解压本仓库，打开 Chrome / Edge 扩展管理页（`chrome://extensions` 或 `edge://extensions`）。
+2. 打开右上角 **「开发者模式」**，点击 **「加载已解压的扩展程序」**，选择本仓库中的 `www` 文件夹即可。
+3. 新开标签页（`Ctrl+T`）即秒开「始発駅」，点击右上角设置 → **「内核与设备」** 配置本机 Mihomo / Sparkle / FlClash 或局域网 OpenClash 地址即可使用。
 
 ## 🔒 安全提示（局域网与远程访问）
 

@@ -139,6 +139,13 @@
     return INFO_NODE_RE.test(String(name));
   }
 
+  // 全局捕获国旗图片加载失败（兼容 Manifest V3 CSP，不使用内联 onerror）
+  document.addEventListener('error', (e) => {
+    if (e.target && e.target.classList && e.target.classList.contains('flag-img')) {
+      e.target.style.display = 'none';
+    }
+  }, true);
+
   // --- 2. 国旗 Emoji 转高清图标 ---
   function formatNodeHtml(name) {
     const safe = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -146,7 +153,7 @@
       const pts = [...pair].map(c => c.codePointAt(0) - 0x1F1E6 + 97);
       let code = String.fromCharCode(pts[0], pts[1]);
       if (code === 'um') code = 'us';
-      return `<img class="flag-img" src="https://flagcdn.com/w40/${code}.png" alt="${code.toUpperCase()}" onerror="this.style.display='none'">`;
+      return `<img class="flag-img" src="https://flagcdn.com/w40/${code}.png" alt="${code.toUpperCase()}">`;
     });
   }
 

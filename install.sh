@@ -17,7 +17,7 @@ download_file() {
 echo ">>> 正在安装/更新 Shihatsu_Dash..."
 mkdir -p "$WWW_DIR" "$CGI_DIR" /etc/nginx/conf.d
 
-for f in index.html favicon.svg bg.css extra.css extra.js ui.css ui.js settings.css settings.js weather-fx.js; do
+for f in index.html favicon.svg app.js bg.css extra.css extra.js ui.css ui.js settings.css settings.js weather-fx.js; do
   echo "  - 下载 www/$f"
   download_file "$REPO/www/$f" "$WWW_DIR/$f"
 done
