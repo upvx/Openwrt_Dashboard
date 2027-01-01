@@ -264,3 +264,47 @@
   vertical-align: middle;
   flex-shrink: 0;
 }
+
+/* 单行金融风格行情快讯轮播 */
+.node-briefing {
+  margin-top: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(245, 245, 247, 0.72);
+  min-height: 22px;
+  padding: 0 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.node-briefing.hidden { display: none; }
+.brief-tag {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(10, 132, 255, 0.22);
+  color: #64d2ff;
+  flex-shrink: 0;
+}
+.brief-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brief-text.fade {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.brief-up { color: var(--orange); font-weight: 500; }
+.brief-down { color: var(--green); font-weight: 500; }
+.brief-bad { color: var(--red); font-weight: 500; }
+.brief-hi { color: var(--text); font-weight: 500; }

@@ -338,6 +338,135 @@
   const headerEl = document.querySelector('.header');
   if (headerEl) headerEl.appendChild(tickerEl);
 
+  const briefEl = document.createElement('div');
+  briefEl.className = 'node-briefing hidden';
+  briefEl.id = 'nodeBriefing';
+  briefEl.title = '点击切换下一条行情快讯（悬停暂停轮播）';
+  if (headerEl) headerEl.appendChild(briefEl);
+
+  let briefItems = [];
+  let briefIdx = 0;
+  let briefTimer = null;
+  let briefPaused = false;
+
+  briefEl.addEventListener('mouseenter', () => { briefPaused = true; });
+  briefEl.addEventListener('mouseleave', () => { briefPaused = false; });
+  briefEl.addEventListener('click', () => {
+    if (briefItems.length > 1) rotateBriefing(true);
+  });
+
+  function detectRegion(name) {
+    const s = String(name || '');
+    if (/(🇭🇰|🇯🇵|🇸🇬|🇹🇼|🇰🇷|🇲🇴|🇲🇾|🇹🇭|🇻🇳|🇮🇳|香港|日本|东京|大阪|新加坡|狮城|台湾|台北|韩国|首尔|澳门|马来|泰国|越南|印度|\b(HK|JP|SG|TW|KR|MO|MY|TH|VN|IN)\b)/i.test(s)) return '亚洲区';
+    if (/(🇺🇸|🇨🇦|🇲🇽|美国|洛杉矶|圣何塞|纽约|西雅图|芝加哥|硅谷|加拿大|温哥华|多伦多|\b(US|USA|CA|LA|SJC|NYC)\b)/i.test(s)) return '北美区';
+    if (/(🇬🇧|🇩🇪|🇫🇷|🇳🇱|🇨🇭|🇮🇹|🇪🇸|🇷🇺|🇸🇪|🇹🇷|英国|伦敦|德国|法兰克福|法国|巴黎|荷兰|瑞士|俄罗斯|瑞典|土耳其|\b(UK|GB|DE|FR|NL|CH|RU|EU)\b)/i.test(s)) return '欧洲区';
+    return '其他区域';
+  }
+
+  function buildBriefings(activeNodes) {
+    const stats = activeNodes.map(name => {
+      const hist = (proxiesCache[name]?.history || []).slice(-10).map(h => h.delay);
+      const cur = hist.length ? hist[hist.length - 1] : null;
+      const prev = hist.length >= 2 ? hist[hist.length - 2] : null;
+      return { name, region: detectRegion(name), cur, prev };
+    });
+
+    const online = stats.filter(s => typeof s.cur === 'number' && s.cur > 0);
+    const offline = stats.filter(s => s.cur === 0);
+    const list = [];
+
+    if (offline.length > 0) {
+      list.push(`异动提醒：<span class="brief-bad">${offline.length} 个活跃节点超时</span>，建议检查或切换策略组`);
+    }
+
+    if (online.length > 0) {
+      const avg = Math.round(online.reduce((a, b) => a + b.cur, 0) / online.length);
+      const withPrev = online.filter(s => typeof s.prev === 'number' && s.prev > 0);
+      let deltaHtml = '';
+      if (withPrev.length > 0) {
+        const prevAvg = withPrev.reduce((a, b) => a + b.prev, 0) / withPrev.length;
+        const curAvg = withPrev.reduce((a, b) => a + b.cur, 0) / withPrev.length;
+        const pct = ((curAvg - prevAvg) / prevAvg) * 100;
+        if (pct < -1.5) deltaHtml = `，较上次 <span class="brief-down">回落 ${Math.abs(pct).toFixed(1)}%</span>`;
+        else if (pct > 1.5) deltaHtml = `，较上次 <span class="brief-up">走高 ${pct.toFixed(1)}%</span>`;
+        else deltaHtml = `，整体走势平稳`;
+      }
+      list.push(`全网活跃节点 <span class="brief-hi">${online.length}/${stats.length}</span> 在线，均延迟 <span class="brief-hi">${avg}ms</span>${deltaHtml}`);
+
+      const best = online.slice().sort((a, b) => a.cur - b.cur)[0];
+      const worstUp = withPrev
+        .map(s => ({ ...s, diff: s.cur - s.prev }))
+        .filter(s => s.diff > 5)
+        .sort((a, b) => b.diff - a.diff)[0];
+      if (worstUp) {
+        list.push(`全网领跑：${formatNodeHtml(best.name)} <span class="brief-down">${best.cur}ms</span> · 波动最大：${formatNodeHtml(worstUp.name)} <span class="brief-up">+${worstUp.diff}ms ↑</span>`);
+      } else {
+        list.push(`全网领跑节点：${formatNodeHtml(best.name)} <span class="brief-down">${best.cur}ms</span>`);
+      }
+
+      const byRegion = {};
+      online.forEach(s => {
+        if (!byRegion[s.region]) byRegion[s.region] = [];
+        byRegion[s.region].push(s);
+      });
+      Object.entries(byRegion).forEach(([region, arr]) => {
+        if (region === '其他区域' && Object.keys(byRegion).length > 1) return;
+        const rAvg = Math.round(arr.reduce((a, b) => a + b.cur, 0) / arr.length);
+        const rBest = arr.slice().sort((a, b) => a.cur - b.cur)[0];
+        const rPrev = arr.filter(s => typeof s.prev === 'number' && s.prev > 0);
+        let trend = `均值 <span class="brief-hi">${rAvg}ms</span>`;
+        if (rPrev.length > 0) {
+          const pAvg = rPrev.reduce((a, b) => a + b.prev, 0) / rPrev.length;
+          const cAvg = rPrev.reduce((a, b) => a + b.cur, 0) / rPrev.length;
+          const pct = ((cAvg - pAvg) / pAvg) * 100;
+          if (pct < -1.5) trend = `延迟<span class="brief-down">降低 ${Math.abs(pct).toFixed(1)}%</span>（均值 ${rAvg}ms）`;
+          else if (pct > 1.5) trend = `延迟<span class="brief-up">上涨 ${pct.toFixed(1)}%</span>（均值 ${rAvg}ms）`;
+        }
+        list.push(`${region}${trend}，表现最优：${formatNodeHtml(rBest.name)} <span class="brief-down">${rBest.cur}ms</span>`);
+      });
+    }
+    return list;
+  }
+
+  function renderBriefText(html) {
+    const textEl = briefEl.querySelector('.brief-text');
+    if (!textEl) {
+      briefEl.innerHTML = `<span class="brief-tag">快讯</span><span class="brief-text">${html}</span>`;
+      return;
+    }
+    textEl.classList.add('fade');
+    setTimeout(() => {
+      textEl.innerHTML = html;
+      textEl.classList.remove('fade');
+    }, 240);
+  }
+
+  function rotateBriefing(force = false) {
+    if (!briefItems.length || (!force && briefPaused)) return;
+    briefIdx = (briefIdx + 1) % briefItems.length;
+    renderBriefText(briefItems[briefIdx]);
+  }
+
+  function updateBriefingBar(activeNodes) {
+    clearInterval(briefTimer);
+    briefTimer = null;
+    if (!isTickerEnabled() || !activeNodes.length) {
+      briefEl.classList.add('hidden');
+      return;
+    }
+    briefItems = buildBriefings(activeNodes);
+    if (!briefItems.length) {
+      briefEl.classList.add('hidden');
+      return;
+    }
+    briefIdx = 0;
+    briefEl.classList.remove('hidden');
+    briefEl.innerHTML = `<span class="brief-tag">快讯</span><span class="brief-text">${briefItems[0]}</span>`;
+    if (briefItems.length > 1) {
+      briefTimer = setInterval(() => rotateBriefing(false), 5500);
+    }
+  }
+
   tickerEl.addEventListener('click', () => pingActiveNodes(false));
 
   function buildTickerSpark(points, color) {
@@ -359,6 +488,7 @@
   function renderNodeTicker() {
     if (!isTickerEnabled()) {
       tickerEl.classList.add('hidden');
+      updateBriefingBar([]);
       return;
     }
     const activeNodes = [];
@@ -376,8 +506,10 @@
 
     if (!activeNodes.length) {
       tickerEl.classList.add('hidden');
+      updateBriefingBar([]);
       return;
     }
+    updateBriefingBar(activeNodes);
 
     const itemsHtml = activeNodes.map(name => {
       const p = proxiesCache[name];
