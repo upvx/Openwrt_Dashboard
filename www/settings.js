@@ -1,0 +1,727 @@
+(function () {
+  const WP_CONFIG_KEY = 'nav_wallpaper_config';
+  const BING_DAILY_URL = 'https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN';
+  const BING_RANDOM_URL = 'https://bing.biturl.top/?resolution=1920&format=image&index=random&mkt=zh-CN';
+  const PICSUM_URL = 'https://picsum.photos/1920/1080';
+
+  const ROUTER_PRESETS = [
+    { id: 'auto', label: '自动识别 (OpenWrt)', mode: 'auto', name: 'OpenWrt', showAdminLink: false, adminLabel: '管理后台' },
+    { id: 'mt3600be', label: 'GL.iNet MT3600BE', mode: 'custom', name: 'MT3600BE', showAdminLink: true, adminLabel: 'GL.iNet' },
+    { id: 'mt6000', label: 'GL.iNet MT6000 (Flint 2)', mode: 'custom', name: 'MT6000', showAdminLink: true, adminLabel: 'GL.iNet' },
+    { id: 'mt3000', label: 'GL.iNet MT3000 (Beryl AX)', mode: 'custom', name: 'MT3000', showAdminLink: true, adminLabel: 'GL.iNet' },
+    { id: 'ax6000', label: '小米 AX6000', mode: 'custom', name: 'Redmi / 小米 AX6000', showAdminLink: false, adminLabel: '管理后台' },
+    { id: 'ax3000t', label: '小米 AX3000T', mode: 'custom', name: '小米 AX3000T', showAdminLink: false, adminLabel: '管理后台' },
+    { id: 'nanopi', label: 'NanoPi R4S / R5S / R6S', mode: 'custom', name: 'NanoPi', showAdminLink: false, adminLabel: '管理后台' },
+    { id: 'x86', label: 'x86_64 软路由', mode: 'custom', name: 'x86 软路由', showAdminLink: false, adminLabel: '管理后台' },
+    { id: 'istoreos', label: 'iStoreOS', mode: 'custom', name: 'iStoreOS', showAdminLink: true, adminLabel: 'iStoreOS' }
+  ];
+
+  const WEATHER_FX_OPTIONS = [
+    { id: 'auto', label: '自动（跟随实时天气）' },
+    { id: 'off', label: '关闭特效' },
+    { id: 'snow', label: '下雪' },
+    { id: 'rain', label: '下雨' },
+    { id: 'drizzle', label: '毛毛雨' },
+    { id: 'storm', label: '雷雨' },
+    { id: 'fog', label: '薄雾' },
+    { id: 'cloudy', label: '多云' },
+    { id: 'sun', label: '晴朗微光' }
+  ];
+
+  // --- IndexedDB 存储本地上传的壁纸（支持高清大图，不占 localStorage 配额） ---
+  const IDB_NAME = 'openwrt_nav_db';
+  const IDB_STORE = 'assets';
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function saveLocalWallpaperBlob(blob) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(blob, 'wallpaper');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function loadLocalWallpaperBlob() {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get('wallpaper');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
+  async function clearLocalWallpaperBlob() {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete('wallpaper');
+        tx.oncomplete = () => resolve();
+      });
+    } catch {}
+  }
+
+  let localObjectUrl = null;
+  function getWpConfig() {
+    const def = { type: 'bing', url: '', blur: 14, brightness: 0.55 };
+    try {
+      const raw = localStorage.getItem(WP_CONFIG_KEY);
+      if (raw) return Object.assign(def, JSON.parse(raw));
+    } catch {}
+    return def;
+  }
+  function saveWpConfig(cfg) {
+    localStorage.setItem(WP_CONFIG_KEY, JSON.stringify(cfg));
+  }
+
+  async function applyWallpaper() {
+    const cfg = getWpConfig();
+    const root = document.documentElement;
+    root.style.setProperty('--bg-blur', `${cfg.blur}px`);
+    root.style.setProperty('--bg-brightness', String(cfg.brightness));
+    document.body.classList.remove('bg-gradient-mode');
+
+    if (cfg.type === 'gradient') {
+      document.body.classList.add('bg-gradient-mode');
+      root.style.setProperty('--bg-image', 'none');
+      return;
+    }
+
+    if (cfg.type === 'local') {
+      const blob = await loadLocalWallpaperBlob();
+      if (blob) {
+        if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+        localObjectUrl = URL.createObjectURL(blob);
+        root.style.setProperty('--bg-image', `url("${localObjectUrl}")`);
+        return;
+      }
+      // 如果本地壁纸不存在，回退到 Bing 每日壁纸
+    }
+
+    if (cfg.type === 'url' && cfg.url && cfg.url.trim()) {
+      root.style.setProperty('--bg-image', `url("${cfg.url.trim()}")`);
+      return;
+    }
+
+    root.style.setProperty('--bg-image', `url("${BING_DAILY_URL}")`);
+  }
+  applyWallpaper();
+
+  // --- Toast 提示 ---
+  function toast(msg) {
+    const el = document.querySelector('.g-toast');
+    if (el) {
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__sToastTimer);
+      window.__sToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // --- 构建设置弹窗 DOM ---
+  const mask = document.createElement('div');
+  mask.className = 's-modal-mask';
+  mask.id = 'settingsModalMask';
+  mask.innerHTML = `
+    <div class="s-modal" role="dialog" aria-modal="true" aria-label="自定义设置">
+      <div class="s-header">
+        <div class="s-title">自定义设置</div>
+        <button class="s-close" id="sCloseBtn" type="button" title="关闭">✕</button>
+      </div>
+      <div class="s-tabs" id="sTabs">
+        <button class="s-tab active" data-tab="engines" type="button">搜索引擎</button>
+        <button class="s-tab" data-tab="bookmarks" type="button">常用站点</button>
+        <button class="s-tab" data-tab="router" type="button">路由器</button>
+        <button class="s-tab" data-tab="appearance" type="button">壁纸与特效</button>
+      </div>
+      <div class="s-body" id="sBody"></div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  let activeTab = 'engines';
+  let editingEngineIdx = -1;
+  let editingBookmarkIdx = -1;
+
+  function openSettings(tab = 'engines') {
+    activeTab = tab;
+    editingEngineIdx = -1;
+    editingBookmarkIdx = -1;
+    mask.classList.add('open');
+    renderTabs();
+    renderBody();
+  }
+  function closeSettings() {
+    mask.classList.remove('open');
+  }
+
+  document.getElementById('sCloseBtn').addEventListener('click', closeSettings);
+  mask.addEventListener('click', (e) => { if (e.target === mask) closeSettings(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mask.classList.contains('open')) closeSettings();
+  });
+
+  document.getElementById('openSettingsBtn')?.addEventListener('click', () => openSettings('engines'));
+  document.getElementById('editBookmarksBtn')?.addEventListener('click', () => openSettings('bookmarks'));
+  document.getElementById('editRouterBtn')?.addEventListener('click', () => openSettings('router'));
+
+  document.getElementById('sTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.s-tab');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    editingEngineIdx = -1;
+    editingBookmarkIdx = -1;
+    renderTabs();
+    renderBody();
+  });
+
+  function renderTabs() {
+    document.querySelectorAll('#sTabs .s-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === activeTab);
+    });
+  }
+
+  function renderBody() {
+    const body = document.getElementById('sBody');
+    if (activeTab === 'engines') renderEnginesTab(body);
+    else if (activeTab === 'bookmarks') renderBookmarksTab(body);
+    else if (activeTab === 'router') renderRouterTab(body);
+    else if (activeTab === 'appearance') renderAppearanceTab(body);
+  }
+
+  // --- 1. 搜索引擎 Tab ---
+  function renderEnginesTab(body) {
+    const list = window.NavApp.getEngines();
+    const editing = editingEngineIdx >= 0 ? list[editingEngineIdx] : null;
+
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">${editing ? '编辑搜索引擎' : '添加搜索引擎'}</div>
+          ${editing ? '<button class="s-mini-btn" id="engCancelEdit" type="button">取消编辑</button>' : ''}
+        </div>
+        <div class="s-form-grid">
+          <div class="s-field">
+            <label class="s-label">名称</label>
+            <input class="s-input" id="engName" placeholder="例如：Google、Bilibili" value="${esc(editing?.name || '')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">切换快捷键（点击后直接按组合键）</label>
+            <input class="s-input" id="engShortcut" placeholder="如 Alt+1（留空则无快捷键）" value="${esc(editing?.shortcut || '')}" />
+          </div>
+          <div class="s-field full">
+            <label class="s-label">搜索网址前缀（关键词会拼接在末尾）</label>
+            <input class="s-input" id="engUrl" placeholder="https://www.google.com/search?q=" value="${esc(editing?.url || '')}" />
+          </div>
+        </div>
+        <div class="s-btn-row">
+          <button class="s-btn primary" id="engSaveBtn" type="button">${editing ? '保存修改' : '添加引擎'}</button>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">已配置的搜索引擎 (${list.length})</div>
+          <button class="s-mini-btn" id="engResetBtn" type="button">恢复默认</button>
+        </div>
+        <div class="s-list" id="engList">
+          ${list.map((eng, idx) => `
+            <div class="s-row">
+              <div class="s-row-info">
+                <div class="s-row-title">
+                  <span>${esc(eng.name)}</span>
+                  ${eng.shortcut ? `<span class="engine-kbd">${esc(eng.shortcut)}</span>` : ''}
+                </div>
+                <div class="s-row-sub">${esc(eng.url)}</div>
+              </div>
+              <div class="s-row-actions">
+                <button class="s-mini-btn" data-act="up" data-idx="${idx}" type="button" title="上移">↑</button>
+                <button class="s-mini-btn" data-act="down" data-idx="${idx}" type="button" title="下移">↓</button>
+                <button class="s-mini-btn" data-act="edit" data-idx="${idx}" type="button">编辑</button>
+                <button class="s-mini-btn danger" data-act="del" data-idx="${idx}" type="button">删除</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    // 快捷键录制
+    const scInput = document.getElementById('engShortcut');
+    scInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        scInput.value = '';
+        return;
+      }
+      if (['Alt', 'Control', 'Shift', 'Meta', 'Tab', 'Escape'].includes(e.key)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const parts = [];
+        if (e.ctrlKey) parts.push('Ctrl');
+        if (e.altKey) parts.push('Alt');
+        if (e.shiftKey) parts.push('Shift');
+        if (e.metaKey) parts.push('Meta');
+        let k = e.code.startsWith('Digit') ? e.code.slice(5)
+          : e.code.startsWith('Key') ? e.code.slice(3)
+          : e.key.toUpperCase();
+        parts.push(k);
+        scInput.value = parts.join('+');
+      }
+    });
+
+    document.getElementById('engCancelEdit')?.addEventListener('click', () => {
+      editingEngineIdx = -1;
+      renderBody();
+    });
+
+    document.getElementById('engSaveBtn').addEventListener('click', () => {
+      const name = document.getElementById('engName').value.trim();
+      const url = document.getElementById('engUrl').value.trim();
+      const shortcut = document.getElementById('engShortcut').value.trim();
+      if (!name || !url) {
+        toast('请填写搜索引擎名称和搜索网址');
+        return;
+      }
+      const next = list.slice();
+      if (editingEngineIdx >= 0) {
+        next[editingEngineIdx] = Object.assign({}, next[editingEngineIdx], { name, url, shortcut });
+        editingEngineIdx = -1;
+        toast('搜索引擎已更新');
+      } else {
+        next.push({ id: 'eng_' + Date.now(), name, url, shortcut });
+        toast('已添加搜索引擎');
+      }
+      window.NavApp.saveEngines(next);
+      renderBody();
+    });
+
+    document.getElementById('engResetBtn').addEventListener('click', () => {
+      window.NavApp.saveEngines(JSON.parse(JSON.stringify(window.NavApp.DEFAULT_ENGINES)));
+      editingEngineIdx = -1;
+      toast('已恢复默认搜索引擎');
+      renderBody();
+    });
+
+    document.getElementById('engList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const act = btn.dataset.act;
+      const next = list.slice();
+      if (act === 'edit') {
+        editingEngineIdx = idx;
+        renderBody();
+        return;
+      }
+      if (act === 'del') {
+        if (next.length <= 1) { toast('至少保留一个搜索引擎'); return; }
+        next.splice(idx, 1);
+        editingEngineIdx = -1;
+      } else if (act === 'up' && idx > 0) {
+        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+      } else if (act === 'down' && idx < next.length - 1) {
+        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      }
+      window.NavApp.saveEngines(next);
+      renderBody();
+    });
+  }
+
+  // --- 2. 常用站点 Tab ---
+  function renderBookmarksTab(body) {
+    const list = window.NavApp.getBookmarks();
+    const editing = editingBookmarkIdx >= 0 ? list[editingBookmarkIdx] : null;
+
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">${editing ? '编辑常用站点' : '添加常用站点'}</div>
+          ${editing ? '<button class="s-mini-btn" id="bmCancelEdit" type="button">取消编辑</button>' : ''}
+        </div>
+        <div class="s-form-grid">
+          <div class="s-field">
+            <label class="s-label">站点名称</label>
+            <input class="s-input" id="bmName" placeholder="例如：GitHub" value="${esc(editing?.name || '')}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">简短描述</label>
+            <input class="s-input" id="bmDesc" placeholder="例如：代码托管" value="${esc(editing?.desc || '')}" />
+          </div>
+          <div class="s-field full">
+            <label class="s-label">网址 (URL)</label>
+            <input class="s-input" id="bmUrl" placeholder="https://github.com" value="${esc(editing?.url || '')}" />
+          </div>
+          <div class="s-field full">
+            <label class="s-label">自定义图标地址（可选，留空自动获取站点图标）</label>
+            <input class="s-input" id="bmIcon" placeholder="留空自动识别 Favicon" value="${esc(editing?.icon || '')}" />
+          </div>
+        </div>
+        <div class="s-btn-row">
+          <button class="s-btn primary" id="bmSaveBtn" type="button">${editing ? '保存修改' : '添加站点'}</button>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">已添加站点 (${list.length})</div>
+          <button class="s-mini-btn" id="bmResetBtn" type="button">恢复默认</button>
+        </div>
+        <div class="s-list" id="bmList">
+          ${list.map((bm, idx) => `
+            <div class="s-row">
+              <div class="s-row-info">
+                <div class="s-row-title">${esc(bm.name)}</div>
+                <div class="s-row-sub">${esc(bm.desc ? bm.desc + ' · ' : '')}${esc(bm.url)}</div>
+              </div>
+              <div class="s-row-actions">
+                <button class="s-mini-btn" data-act="up" data-idx="${idx}" type="button" title="上移">↑</button>
+                <button class="s-mini-btn" data-act="down" data-idx="${idx}" type="button" title="下移">↓</button>
+                <button class="s-mini-btn" data-act="edit" data-idx="${idx}" type="button">编辑</button>
+                <button class="s-mini-btn danger" data-act="del" data-idx="${idx}" type="button">删除</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('bmCancelEdit')?.addEventListener('click', () => {
+      editingBookmarkIdx = -1;
+      renderBody();
+    });
+
+    document.getElementById('bmSaveBtn').addEventListener('click', () => {
+      const name = document.getElementById('bmName').value.trim();
+      const desc = document.getElementById('bmDesc').value.trim();
+      let url = document.getElementById('bmUrl').value.trim();
+      const icon = document.getElementById('bmIcon').value.trim();
+      if (!name || !url) {
+        toast('请填写站点名称和网址');
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      const next = list.slice();
+      if (editingBookmarkIdx >= 0) {
+        next[editingBookmarkIdx] = { name, desc, url, icon };
+        editingBookmarkIdx = -1;
+        toast('站点已更新');
+      } else {
+        next.push({ name, desc, url, icon });
+        toast('已添加常用站点');
+      }
+      window.NavApp.saveBookmarks(next);
+      renderBody();
+    });
+
+    document.getElementById('bmResetBtn').addEventListener('click', () => {
+      window.NavApp.saveBookmarks(JSON.parse(JSON.stringify(window.NavApp.DEFAULT_BOOKMARKS)));
+      editingBookmarkIdx = -1;
+      toast('已恢复默认常用站点');
+      renderBody();
+    });
+
+    document.getElementById('bmList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const act = btn.dataset.act;
+      const next = list.slice();
+      if (act === 'edit') {
+        editingBookmarkIdx = idx;
+        renderBody();
+        return;
+      }
+      if (act === 'del') {
+        next.splice(idx, 1);
+        editingBookmarkIdx = -1;
+      } else if (act === 'up' && idx > 0) {
+        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+      } else if (act === 'down' && idx < next.length - 1) {
+        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      }
+      window.NavApp.saveBookmarks(next);
+      renderBody();
+    });
+  }
+
+  // --- 3. 路由器 Tab ---
+  function renderRouterTab(body) {
+    const cfg = window.NavApp.getRouterConfig();
+    const detected = window.NavApp.getDetectedModel();
+
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-group-title">快速选择路由器型号</div>
+        <div class="s-group-desc">
+          支持自动从 OpenWrt 系统读取设备型号${detected ? `（当前检测到：${esc(detected)}）` : ''}，或手动选择/自定义任意路由器。
+        </div>
+        <div class="s-chips" id="routerPresets">
+          ${ROUTER_PRESETS.map(p => `
+            <button class="s-chip ${(cfg.mode === p.mode && (p.mode === 'auto' || cfg.name === p.name)) ? 'active' : ''}" data-preset="${p.id}" type="button">${esc(p.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">详细配置</div>
+        <div class="s-form-grid">
+          <div class="s-field">
+            <label class="s-label">型号显示方式</label>
+            <select class="s-select" id="rtMode">
+              <option value="auto" ${cfg.mode === 'auto' ? 'selected' : ''}>自动识别（优先读取系统型号）</option>
+              <option value="custom" ${cfg.mode === 'custom' ? 'selected' : ''}>自定义名称</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label">路由器显示名称</label>
+            <input class="s-input" id="rtName" placeholder="例如：OpenWrt / MT3600BE" value="${esc(cfg.name)}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">uhttpd / sysinfo 端口</label>
+            <input class="s-input" id="rtUhttpdPort" type="number" value="${esc(cfg.uhttpdPort)}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">OpenClash API 端口</label>
+            <input class="s-input" id="rtClashPort" type="number" value="${esc(cfg.clashPort)}" />
+          </div>
+          <div class="s-field full">
+            <label class="s-switch-row">
+              <span>显示额外管理入口按钮（如 GL.iNet / iStoreOS）</span>
+              <input type="checkbox" id="rtShowAdmin" ${cfg.showAdminLink ? 'checked' : ''} />
+            </label>
+          </div>
+          <div class="s-field">
+            <label class="s-label">额外管理入口名称</label>
+            <input class="s-input" id="rtAdminLabel" placeholder="例如：GL.iNet / 管理后台" value="${esc(cfg.adminLabel)}" />
+          </div>
+          <div class="s-field">
+            <label class="s-label">额外管理入口网址（留空默认 http://路由IP/）</label>
+            <input class="s-input" id="rtAdminUrl" placeholder="留空自动适配当前主机" value="${esc(cfg.adminUrl)}" />
+          </div>
+          <div class="s-field full">
+            <label class="s-label">LuCI 入口网址（留空默认 http://路由IP:端口/cgi-bin/luci/）</label>
+            <input class="s-input" id="rtLuciUrl" placeholder="留空自动适配" value="${esc(cfg.luciUrl)}" />
+          </div>
+        </div>
+        <div class="s-btn-row">
+          <button class="s-btn primary" id="rtSaveBtn" type="button">保存路由器配置</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('routerPresets').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-preset]');
+      if (!btn) return;
+      const p = ROUTER_PRESETS.find(x => x.id === btn.dataset.preset);
+      if (!p) return;
+      window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
+        mode: p.mode,
+        name: p.name,
+        showAdminLink: p.showAdminLink,
+        adminLabel: p.adminLabel
+      }));
+      toast(`已切换为 ${p.label}`);
+      renderBody();
+    });
+
+    document.getElementById('rtSaveBtn').addEventListener('click', () => {
+      window.NavApp.saveRouterConfig({
+        mode: document.getElementById('rtMode').value,
+        name: document.getElementById('rtName').value.trim() || 'OpenWrt',
+        uhttpdPort: Number(document.getElementById('rtUhttpdPort').value) || 8080,
+        clashPort: Number(document.getElementById('rtClashPort').value) || 9090,
+        showAdminLink: document.getElementById('rtShowAdmin').checked,
+        adminLabel: document.getElementById('rtAdminLabel').value.trim() || '管理后台',
+        adminUrl: document.getElementById('rtAdminUrl').value.trim(),
+        luciUrl: document.getElementById('rtLuciUrl').value.trim()
+      });
+      toast('路由器配置已保存');
+      renderBody();
+    });
+  }
+
+  // --- 4. 壁纸与特效 Tab ---
+  function renderAppearanceTab(body) {
+    const wp = getWpConfig();
+    const fxMode = window.WeatherFX ? window.WeatherFX.getMode() : 'auto';
+
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-group-title">壁纸来源（默认 Bing 每日壁纸）</div>
+        <div class="s-chips" id="wpSourceChips">
+          <button class="s-chip ${wp.type === 'bing' ? 'active' : ''}" data-wp="bing" type="button">Bing 每日壁纸</button>
+          <button class="s-chip ${wp.type === 'url' && wp.url === BING_RANDOM_URL ? 'active' : ''}" data-wp="bing_random" type="button">Bing 随机壁纸</button>
+          <button class="s-chip ${wp.type === 'url' && wp.url === PICSUM_URL ? 'active' : ''}" data-wp="picsum" type="button">Picsum 随机风景</button>
+          <button class="s-chip ${wp.type === 'gradient' ? 'active' : ''}" data-wp="gradient" type="button">纯暗黑渐变</button>
+          <button class="s-chip ${wp.type === 'local' ? 'active' : ''}" data-wp="local" type="button">本地上传壁纸</button>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">自定义图片网址 / 壁纸网站 API</label>
+          <div style="display:flex; gap:8px;">
+            <input class="s-input" id="wpUrlInput" placeholder="输入图片 URL 或随机壁纸 API 地址" value="${esc(wp.type === 'url' ? wp.url : '')}" />
+            <button class="s-btn primary" id="wpApplyUrlBtn" type="button" style="white-space:nowrap;">应用</button>
+          </div>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">上传本地图片作为壁纸（保存在浏览器本地，支持高清大图）</label>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="file" id="wpFileInput" accept="image/*" style="display:none;" />
+            <button class="s-btn" id="wpUploadBtn" type="button">选择本地图片...</button>
+            ${wp.type === 'local' ? '<button class="s-mini-btn danger" id="wpClearLocalBtn" type="button">清除本地壁纸</button>' : ''}
+          </div>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">背景模糊度</label>
+          <div class="s-range-row">
+            <input type="range" id="wpBlurRange" min="0" max="24" step="1" value="${wp.blur}" />
+            <span class="s-range-val" id="wpBlurVal">${wp.blur}px</span>
+          </div>
+        </div>
+
+        <div class="s-field">
+          <label class="s-label">背景亮度</label>
+          <div class="s-range-row">
+            <input type="range" id="wpBrightRange" min="0.25" max="1" step="0.05" value="${wp.brightness}" />
+            <span class="s-range-val" id="wpBrightVal">${Math.round(wp.brightness * 100)}%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">动态天气背景特效</div>
+        <div class="s-group-desc">柔和呈现于卡片后方，不影响阅读。默认自动跟随当前城市实时天气，也可手动预览各种天气效果。</div>
+        <div class="s-chips" id="fxChips">
+          ${WEATHER_FX_OPTIONS.map(opt => `
+            <button class="s-chip ${fxMode === opt.id ? 'active' : ''}" data-fx="${opt.id}" type="button">${esc(opt.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('wpSourceChips').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-wp]');
+      if (!btn) return;
+      const mode = btn.dataset.wp;
+      const next = getWpConfig();
+      if (mode === 'bing') {
+        next.type = 'bing';
+        next.url = '';
+      } else if (mode === 'bing_random') {
+        next.type = 'url';
+        next.url = BING_RANDOM_URL;
+      } else if (mode === 'picsum') {
+        next.type = 'url';
+        next.url = PICSUM_URL;
+      } else if (mode === 'gradient') {
+        next.type = 'gradient';
+      } else if (mode === 'local') {
+        const existing = await loadLocalWallpaperBlob();
+        if (!existing) {
+          document.getElementById('wpFileInput').click();
+          return;
+        }
+        next.type = 'local';
+      }
+      saveWpConfig(next);
+      await applyWallpaper();
+      toast('壁纸已更新');
+      renderBody();
+    });
+
+    document.getElementById('wpApplyUrlBtn').addEventListener('click', async () => {
+      const url = document.getElementById('wpUrlInput').value.trim();
+      if (!url) {
+        toast('请输入有效的图片网址');
+        return;
+      }
+      const next = getWpConfig();
+      next.type = 'url';
+      next.url = url;
+      saveWpConfig(next);
+      await applyWallpaper();
+      toast('自定义壁纸网址已应用');
+      renderBody();
+    });
+
+    document.getElementById('wpUploadBtn').addEventListener('click', () => {
+      document.getElementById('wpFileInput').click();
+    });
+
+    document.getElementById('wpFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        toast('请选择图片文件');
+        return;
+      }
+      try {
+        await saveLocalWallpaperBlob(file);
+        const next = getWpConfig();
+        next.type = 'local';
+        saveWpConfig(next);
+        await applyWallpaper();
+        toast('本地壁纸已上传并应用');
+        renderBody();
+      } catch {
+        toast('本地壁纸保存失败');
+      }
+    });
+
+    document.getElementById('wpClearLocalBtn')?.addEventListener('click', async () => {
+      await clearLocalWallpaperBlob();
+      const next = getWpConfig();
+      next.type = 'bing';
+      saveWpConfig(next);
+      await applyWallpaper();
+      toast('已恢复为 Bing 每日壁纸');
+      renderBody();
+    });
+
+    const blurRange = document.getElementById('wpBlurRange');
+    const blurVal = document.getElementById('wpBlurVal');
+    blurRange.addEventListener('input', () => {
+      const val = Number(blurRange.value);
+      blurVal.textContent = `${val}px`;
+      const next = getWpConfig();
+      next.blur = val;
+      saveWpConfig(next);
+      document.documentElement.style.setProperty('--bg-blur', `${val}px`);
+    });
+
+    const brightRange = document.getElementById('wpBrightRange');
+    const brightVal = document.getElementById('wpBrightVal');
+    brightRange.addEventListener('input', () => {
+      const val = Number(brightRange.value);
+      brightVal.textContent = `${Math.round(val * 100)}%`;
+      const next = getWpConfig();
+      next.brightness = val;
+      saveWpConfig(next);
+      document.documentElement.style.setProperty('--bg-brightness', String(val));
+    });
+
+    document.getElementById('fxChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-fx]');
+      if (!btn || !window.WeatherFX) return;
+      window.WeatherFX.setMode(btn.dataset.fx);
+      toast(`天气特效已切换为：${btn.textContent}`);
+      renderBody();
+    });
+  }
+})();

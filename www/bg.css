@@ -1,3 +1,11 @@
+:root {
+  --card-bg: rgba(20, 20, 24, 0.56);
+  --card-hover: rgba(38, 38, 44, 0.72);
+  --bg-image: url("https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN");
+  --bg-blur: 14px;
+  --bg-brightness: 0.55;
+}
+
 body {
   background-image: none;
   position: relative;
@@ -7,15 +15,35 @@ body::before {
   content: "";
   position: fixed;
   inset: -24px;
-  z-index: -1;
-  background-color: #000;
-  background-image: url("https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN");
+  z-index: -2;
+  background-color: #05060a;
+  background-image: var(--bg-image);
   background-size: cover;
   background-position: center;
-  filter: blur(14px) brightness(0.55);
+  filter: blur(var(--bg-blur)) brightness(var(--bg-brightness));
+  transition: filter 0.3s ease, background-image 0.4s ease;
 }
 
-:root {
-  --card-bg: rgba(20, 20, 24, 0.56);
-  --card-hover: rgba(38, 38, 44, 0.72);
+body.bg-gradient-mode::before {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(10, 132, 255, 0.28), transparent 42%),
+    radial-gradient(circle at 82% 18%, rgba(48, 209, 88, 0.18), transparent 40%),
+    radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.24), transparent 48%);
+  filter: none;
+}
+
+#weatherCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.5s ease;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
 }

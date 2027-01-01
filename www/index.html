@@ -292,8 +292,16 @@
   <link rel="stylesheet" href="bg.css" />
   <link rel="stylesheet" href="extra.css" />
   <link rel="stylesheet" href="ui.css" />
+  <link rel="stylesheet" href="settings.css" />
 </head>
 <body>
+  <button class="glass settings-fab" id="openSettingsBtn" type="button" title="自定义设置（搜索、站点、路由器、壁纸与特效）">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+    <span>设置</span>
+  </button>
   <div class="container">
     <div class="header">
       <div class="clock" id="clock">00:00</div>
@@ -339,13 +347,14 @@
         <div class="panel-head">
           <div class="panel-title">
             <span class="dot" id="owDot"></span>
-            <span>MT3600BE</span>
+            <span id="owModel">OpenWrt</span>
             <span class="badge" id="owUptime">--</span>
             <span class="badge" id="owKernel">--</span>
           </div>
           <div style="display:flex; gap:6px;">
             <a class="badge" id="glAdminLink" target="_blank">GL.iNet ↗</a>
             <a class="badge" id="luciLink" target="_blank">LuCI ↗</a>
+            <button class="badge" id="editRouterBtn" type="button" title="配置路由器型号与入口">配置</button>
           </div>
         </div>
         <div class="bar-wrap">
@@ -374,7 +383,10 @@
     </div>
 
     <!-- 常用站点（置顶到策略组上方，免翻页直达） -->
-    <div class="section-head"><div class="section-title">常用站点</div></div>
+    <div class="section-head">
+      <div class="section-title">常用站点</div>
+      <button class="badge" id="editBookmarksBtn" type="button">编辑</button>
+    </div>
     <div class="bookmarks" id="bookmarks"></div>
 
     <!-- 默认折叠的代理策略组 -->
@@ -392,48 +404,120 @@
 
   <script>
     const ROUTER_HOST = window.location.hostname || '192.168.8.1';
-    const UHTTPD_PORT = 8080; // OpenWrt uhttpd 端口（执行 /cgi-bin/sysinfo）
-    const CLASH_PORT = 9090;
     const DEFAULT_SECRET = '';
 
-    const ENGINE_LIST = [
-      { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=' },
-      { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=' },
-      { id: 'baidu', name: '百度', url: 'https://www.baidu.com/s?wd=' },
-      { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
-      { id: 'github', name: 'GitHub', url: 'https://github.com/search?q=' }
+    const DEFAULT_ENGINES = [
+      { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=', shortcut: 'Alt+1' },
+      { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=', shortcut: 'Alt+2' },
+      { id: 'baidu', name: '百度', url: 'https://www.baidu.com/s?wd=', shortcut: 'Alt+3' },
+      { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=', shortcut: 'Alt+4' },
+      { id: 'github', name: 'GitHub', url: 'https://github.com/search?q=', shortcut: 'Alt+5' }
     ];
 
-    const BOOKMARKS = [
-      { name: 'GitHub', desc: '代码托管', url: 'https://github.com', domain: 'github.com' },
-      { name: 'Bilibili', desc: '视频弹幕网', url: 'https://www.bilibili.com', domain: 'bilibili.com' },
-      { name: 'YouTube', desc: '视频平台', url: 'https://www.youtube.com', domain: 'youtube.com' },
-      { name: 'X (Twitter)', desc: '动态资讯', url: 'https://x.com', domain: 'x.com' },
-      { name: 'Gemini', desc: 'AI 助手', url: 'https://gemini.google.com', domain: 'gemini.google.com' }
+    const DEFAULT_BOOKMARKS = [
+      { name: 'GitHub', desc: '代码托管', url: 'https://github.com', icon: '' },
+      { name: 'Bilibili', desc: '视频弹幕网', url: 'https://www.bilibili.com', icon: '' },
+      { name: 'YouTube', desc: '视频平台', url: 'https://www.youtube.com', icon: '' },
+      { name: 'X (Twitter)', desc: '动态资讯', url: 'https://x.com', icon: '' },
+      { name: 'Gemini', desc: 'AI 助手', url: 'https://gemini.google.com', icon: '' }
     ];
 
-    document.getElementById('glAdminLink').href = `http://${ROUTER_HOST}/`;
-    document.getElementById('luciLink').href = `http://${ROUTER_HOST}:${UHTTPD_PORT}/cgi-bin/luci/`;
-    document.getElementById('zashboardLink').href = `http://${ROUTER_HOST}:${CLASH_PORT}/ui/zashboard/`;
+    const DEFAULT_ROUTER_CONFIG = {
+      mode: 'auto', // 'auto' | 'custom'
+      name: 'OpenWrt',
+      uhttpdPort: 8080,
+      clashPort: 9090,
+      showAdminLink: true,
+      adminLabel: '管理后台',
+      adminUrl: '',
+      luciUrl: ''
+    };
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (Array.isArray(fallback) ? Array.isArray(parsed) : typeof parsed === 'object')) {
+            return parsed;
+          }
+        }
+      } catch {}
+      return JSON.parse(JSON.stringify(fallback));
+    }
+
+    let ENGINE_LIST = loadJson('nav_engines', DEFAULT_ENGINES);
+    if (!ENGINE_LIST.length) ENGINE_LIST = JSON.parse(JSON.stringify(DEFAULT_ENGINES));
+    let BOOKMARKS = loadJson('nav_bookmarks', DEFAULT_BOOKMARKS);
+    let ROUTER_CONFIG = Object.assign({}, DEFAULT_ROUTER_CONFIG, loadJson('nav_router_config', DEFAULT_ROUTER_CONFIG));
+    let detectedRouterModel = '';
+
+    function getUhttpdPort() { return Number(ROUTER_CONFIG.uhttpdPort) || 8080; }
+    function getClashPort() { return Number(ROUTER_CONFIG.clashPort) || 9090; }
+
+    function applyRouterConfig() {
+      const modelEl = document.getElementById('owModel');
+      const glLink = document.getElementById('glAdminLink');
+      const luciLink = document.getElementById('luciLink');
+      const zashLink = document.getElementById('zashboardLink');
+
+      if (ROUTER_CONFIG.mode === 'custom' && ROUTER_CONFIG.name.trim()) {
+        modelEl.textContent = ROUTER_CONFIG.name.trim();
+      } else {
+        modelEl.textContent = detectedRouterModel || ROUTER_CONFIG.name || 'OpenWrt';
+      }
+
+      if (ROUTER_CONFIG.showAdminLink) {
+        glLink.style.display = '';
+        glLink.textContent = `${(ROUTER_CONFIG.adminLabel || '管理后台').trim()} ↗`;
+        glLink.href = (ROUTER_CONFIG.adminUrl || '').trim() || `http://${ROUTER_HOST}/`;
+      } else {
+        glLink.style.display = 'none';
+      }
+
+      luciLink.href = (ROUTER_CONFIG.luciUrl || '').trim() || `http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/luci/`;
+      zashLink.href = `http://${ROUTER_HOST}:${getClashPort()}/ui/zashboard/`;
+    }
+    applyRouterConfig();
+
+    function extractDomain(url) {
+      try { return new URL(url).hostname; } catch { return ''; }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
     // 渲染高清图标书签
     const bmEl = document.getElementById('bookmarks');
-    BOOKMARKS.forEach(item => {
-      const a = document.createElement('a');
-      a.className = 'glass bm-card';
-      a.href = item.url;
-      a.target = '_blank';
-      const iconUrl = `https://www.google.com/s2/favicons?domain=${item.domain}&sz=128`;
-      a.innerHTML = `
-        <div class="bm-icon">
-          <img src="${iconUrl}" alt="${item.name}" onerror="this.style.display='none';this.parentElement.textContent='${item.name[0]}'" />
-        </div>
-        <div class="bm-info">
-          <div class="bm-name">${item.name}</div>
-          <div class="bm-desc">${item.desc}</div>
-        </div>`;
-      bmEl.appendChild(a);
-    });
+    function renderBookmarks() {
+      bmEl.innerHTML = '';
+      if (!BOOKMARKS.length) {
+        bmEl.innerHTML = '<div class="glass bm-card" style="color:var(--text-sub);font-size:13px;">暂无常用站点，点击右上角「编辑」添加</div>';
+        return;
+      }
+      BOOKMARKS.forEach(item => {
+        const a = document.createElement('a');
+        a.className = 'glass bm-card';
+        a.href = item.url;
+        a.target = '_blank';
+        const domain = item.domain || extractDomain(item.url);
+        const iconUrl = (item.icon || '').trim() || (domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128` : '');
+        const initial = escapeHtml((item.name || '?')[0]);
+        a.innerHTML = `
+          <div class="bm-icon">
+            ${iconUrl
+              ? `<img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(item.name)}" onerror="this.style.display='none';this.parentElement.textContent='${initial}'" />`
+              : initial}
+          </div>
+          <div class="bm-info">
+            <div class="bm-name">${escapeHtml(item.name)}</div>
+            <div class="bm-desc">${escapeHtml(item.desc || domain)}</div>
+          </div>`;
+        bmEl.appendChild(a);
+      });
+    }
+    renderBookmarks();
 
     // 时钟
     function updateClock() {
@@ -446,9 +530,9 @@
     updateClock();
     setInterval(updateClock, 1000);
 
-    // 多引擎下拉 + Alt+数字 快捷键
-    let currentEngine = localStorage.getItem('nav_engine') || 'google';
-    if (!ENGINE_LIST.some(e => e.id === currentEngine)) currentEngine = 'google';
+    // 多引擎下拉 + 自定义快捷键
+    let currentEngine = localStorage.getItem('nav_engine') || ENGINE_LIST[0].id;
+    if (!ENGINE_LIST.some(e => e.id === currentEngine)) currentEngine = ENGINE_LIST[0].id;
 
     const engineBtn = document.getElementById('engineBtn');
     const engineLabel = document.getElementById('engineLabel');
@@ -456,7 +540,7 @@
     const searchInput = document.getElementById('searchInput');
 
     function setEngine(id) {
-      const target = ENGINE_LIST.find(e => e.id === id);
+      const target = ENGINE_LIST.find(e => e.id === id) || ENGINE_LIST[0];
       if (!target) return;
       currentEngine = target.id;
       localStorage.setItem('nav_engine', currentEngine);
@@ -467,13 +551,32 @@
 
     function renderEngineMenu() {
       engineMenu.innerHTML = '';
-      ENGINE_LIST.forEach((e, idx) => {
+      ENGINE_LIST.forEach((e) => {
         const item = document.createElement('div');
         item.className = 'engine-item' + (e.id === currentEngine ? ' active' : '');
-        item.innerHTML = `<span>${e.name}</span><span class="engine-kbd">Alt+${idx + 1}</span>`;
+        const kbdHtml = e.shortcut ? `<span class="engine-kbd">${escapeHtml(e.shortcut)}</span>` : '';
+        item.innerHTML = `<span>${escapeHtml(e.name)}</span>${kbdHtml}`;
         item.addEventListener('click', () => { setEngine(e.id); searchInput.focus(); });
         engineMenu.appendChild(item);
       });
+    }
+
+    function matchShortcut(e, shortcutStr) {
+      if (!shortcutStr) return false;
+      const parts = shortcutStr.split('+').map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (!parts.length) return false;
+      const needAlt = parts.includes('alt');
+      const needCtrl = parts.includes('ctrl') || parts.includes('control');
+      const needShift = parts.includes('shift');
+      const needMeta = parts.includes('meta') || parts.includes('cmd');
+      if (e.altKey !== needAlt || e.ctrlKey !== needCtrl || e.shiftKey !== needShift || e.metaKey !== needMeta) {
+        return false;
+      }
+      const keyPart = parts.find(p => !['alt', 'ctrl', 'control', 'shift', 'meta', 'cmd'].includes(p));
+      if (!keyPart) return false;
+      const code = (e.code || '').toLowerCase();
+      const key = (e.key || '').toLowerCase();
+      return key === keyPart || code === keyPart || code === 'digit' + keyPart || code === 'key' + keyPart;
     }
 
     setEngine(currentEngine);
@@ -481,12 +584,13 @@
     document.addEventListener('click', () => engineMenu.classList.remove('open'));
 
     document.addEventListener('keydown', e => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const num = parseInt(e.code.replace('Digit', ''), 10);
-        if (num >= 1 && num <= ENGINE_LIST.length) {
+      if (document.querySelector('.s-modal-mask.open, .g-modal-mask.open')) return;
+      for (const eng of ENGINE_LIST) {
+        if (matchShortcut(e, eng.shortcut)) {
           e.preventDefault();
-          setEngine(ENGINE_LIST[num - 1].id);
+          setEngine(eng.id);
           searchInput.focus();
+          return;
         }
       }
     });
@@ -497,6 +601,34 @@
       const target = ENGINE_LIST.find(item => item.id === currentEngine);
       if (q && target) window.open(target.url + encodeURIComponent(q), '_blank');
     });
+
+    window.NavApp = {
+      DEFAULT_ENGINES,
+      DEFAULT_BOOKMARKS,
+      DEFAULT_ROUTER_CONFIG,
+      getEngines: () => ENGINE_LIST,
+      saveEngines: (list) => {
+        ENGINE_LIST = list.length ? list : JSON.parse(JSON.stringify(DEFAULT_ENGINES));
+        localStorage.setItem('nav_engines', JSON.stringify(ENGINE_LIST));
+        if (!ENGINE_LIST.some(e => e.id === currentEngine)) currentEngine = ENGINE_LIST[0].id;
+        setEngine(currentEngine);
+      },
+      getBookmarks: () => BOOKMARKS,
+      saveBookmarks: (list) => {
+        BOOKMARKS = list;
+        localStorage.setItem('nav_bookmarks', JSON.stringify(BOOKMARKS));
+        renderBookmarks();
+      },
+      getRouterConfig: () => ROUTER_CONFIG,
+      saveRouterConfig: (cfg) => {
+        ROUTER_CONFIG = Object.assign({}, DEFAULT_ROUTER_CONFIG, cfg);
+        localStorage.setItem('nav_router_config', JSON.stringify(ROUTER_CONFIG));
+        applyRouterConfig();
+        fetchOpenWrt();
+        fetchClashStatus();
+      },
+      getDetectedModel: () => detectedRouterModel
+    };
 
     // 策略组折叠开关
     const policyGrid = document.getElementById('policyGrid');
@@ -538,14 +670,18 @@
       el.className = val === 0 ? 'ok' : val < 5 ? 'warn' : 'err';
     }
 
-    // 1. 拉取 OpenWrt 实时状态（走 8080 端口 uhttpd）
+    // 1. 拉取 OpenWrt 实时状态
     async function fetchOpenWrt() {
       const dot = document.getElementById('owDot');
       try {
-        const res = await fetch(`http://${ROUTER_HOST}:${UHTTPD_PORT}/cgi-bin/sysinfo`);
+        const res = await fetch(`http://${ROUTER_HOST}:${getUhttpdPort()}/cgi-bin/sysinfo`);
         if (!res.ok) throw new Error();
         const d = await res.json();
         dot.className = 'dot online';
+        if (d.model) {
+          detectedRouterModel = d.model;
+          applyRouterConfig();
+        }
         document.getElementById('owUptime').textContent = '运行 ' + formatUptime(d.uptime);
         document.getElementById('owKernel').textContent = d.kernel || '--';
         document.getElementById('owLoad').textContent = d.load;
@@ -585,7 +721,7 @@
     // 2. 拉取 OpenClash 状态
     let lastUp = null, lastDown = null, lastTime = null;
     async function fetchClashStatus() {
-      const apiBase = `http://${ROUTER_HOST}:${CLASH_PORT}`;
+      const apiBase = `http://${ROUTER_HOST}:${getClashPort()}`;
       const secret = getSecret();
       const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
       const dot = document.getElementById('ocDot');
@@ -622,7 +758,7 @@
 
     // 3. 拉取策略组
     async function fetchPolicies() {
-      const apiBase = `http://${ROUTER_HOST}:${CLASH_PORT}`;
+      const apiBase = `http://${ROUTER_HOST}:${getClashPort()}`;
       const secret = getSecret();
       const headers = secret ? { Authorization: `Bearer ${secret}` } : {};
 
@@ -686,5 +822,7 @@
   </script>
   <script src="extra.js"></script>
   <script src="ui.js"></script>
+  <script src="weather-fx.js"></script>
+  <script src="settings.js"></script>
 </body>
 </html>

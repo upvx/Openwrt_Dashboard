@@ -1,4 +1,4 @@
-# Openwrt_Dashboard
+# OpenWrt_Dash
 
 专为 OpenWrt / GL.iNet 路由器打造的**零常驻内存**个人导航与状态监控面板。采用 iOS 暗色毛玻璃风格，纯静态前端 + 轻量 Shell CGI 架构，适合内存紧张的硬路由及软路由长期部署。
 

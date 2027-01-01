@@ -121,6 +121,8 @@
       const [curIcon, curText] = parseWmo(d.current.weather_code);
       const curTemp = Math.round(d.current.temperature_2m);
       document.getElementById('inlineWeather').innerHTML = `${city.name} ${curIcon} ${curTemp}°C ${curText}`;
+      window.__currentWeatherCode = d.current.weather_code;
+      window.dispatchEvent(new CustomEvent('weather:updated', { detail: { code: d.current.weather_code } }));
 
       const daysEl = document.getElementById('weatherDays');
       const weekMap = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];

@@ -13,10 +13,12 @@ dt=$((t2-t1))
 di=$((i2-i1))
 [ "$dt" -gt 0 ] && cpu=$(((dt-di)*100/dt)) || cpu=0
 
-# 读取 CPU 温度与内核版本
+# 读取 CPU 温度、内核版本与设备型号
 temp_raw=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0)
 temp=$((temp_raw / 1000))
 kernel=$(uname -r)
+model=$(cat /tmp/sysinfo/model 2>/dev/null || tr -d '\0' < /proc/device-tree/model 2>/dev/null || uname -n 2>/dev/null || echo "OpenWrt")
+model=$(printf '%s' "$model" | tr '\r\n' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g; s/^ *//; s/ *$//')
 
 # 统计过去 1m / 60m / 24h 的内核报错与警告数
 up_sec=$(awk '{print int($1)}' /proc/uptime)
@@ -40,7 +42,7 @@ e1=$(echo "$errs" | cut -d, -f1)
 e60=$(echo "$errs" | cut -d, -f2)
 e24=$(echo "$errs" | cut -d, -f3)
 
-awk -v cpu="$cpu" -v temp="$temp" -v k="$kernel" -v e1="$e1" -v e60="$e60" -v e24="$e24" '
+awk -v cpu="$cpu" -v temp="$temp" -v k="$kernel" -v m="$model" -v e1="$e1" -v e60="$e60" -v e24="$e24" '
 /MemTotal:/ {mt=$2}
 /MemAvailable:/ {ma=$2}
 /SwapTotal:/ {st=$2}
@@ -50,5 +52,5 @@ END {
   split(load, l, " ")
   getline up < "/proc/uptime"
   split(up, u, " ")
-  printf "{\"memTotal\":%d,\"memAvail\":%d,\"swapTotal\":%d,\"swapFree\":%d,\"load\":\"%s %s %s\",\"uptime\":%d,\"cpu\":%d,\"temp\":%d,\"kernel\":\"%s\",\"err1m\":%d,\"err60m\":%d,\"err24h\":%d}\n", mt, ma, st, sf, l[1], l[2], l[3], u[1], cpu, temp, k, e1, e60, e24
+  printf "{\"memTotal\":%d,\"memAvail\":%d,\"swapTotal\":%d,\"swapFree\":%d,\"load\":\"%s %s %s\",\"uptime\":%d,\"cpu\":%d,\"temp\":%d,\"kernel\":\"%s\",\"model\":\"%s\",\"err1m\":%d,\"err60m\":%d,\"err24h\":%d}\n", mt, ma, st, sf, l[1], l[2], l[3], u[1], cpu, temp, k, m, e1, e60, e24
 }' /proc/meminfo
