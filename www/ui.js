@@ -237,7 +237,7 @@
       proxiesCache = data.proxies || {};
 
       const groups = Object.values(proxiesCache).filter(
-        p => ['Selector', 'URLTest', 'Fallback'].includes(p.type) && p.name !== 'GLOBAL'
+        p => ['Selector', 'URLTest', 'Fallback', 'LoadBalance'].includes(p.type) && p.name !== 'GLOBAL'
       );
       document.getElementById('policyTitle').textContent = `代理策略组 (${groups.length})`;
       if (!groups.length) {
@@ -249,7 +249,7 @@
       groups.forEach(g => {
         const card = document.createElement('div');
         card.className = 'glass policy-card p-card';
-        const isSelector = g.type === 'Selector';
+        const hasNodes = Array.isArray(g.all) && g.all.length > 0;
         const curDelay = getDelay(g.now);
 
         card.innerHTML = `
@@ -261,7 +261,7 @@
             </div>
           </div>
           <div class="p-drop">
-            <button class="p-trigger" type="button" ${isSelector ? '' : 'disabled'}>
+            <button class="p-trigger" type="button" ${hasNodes ? '' : 'disabled'}>
               <span class="p-val">${formatNodeHtml(g.now || '--')}</span>
               <span class="p-meta">${renderMs(curDelay)}<span style="font-size:10px;opacity:0.6;">▼</span></span>
             </button>
@@ -274,7 +274,7 @@
           pingGroup(g.name, pingBtn);
         });
 
-        if (isSelector) {
+        if (hasNodes) {
           const trigger = card.querySelector('.p-trigger');
           const menu = card.querySelector('.p-menu');
           (g.all || []).forEach(node => {
@@ -284,12 +284,21 @@
             item.addEventListener('click', async (e) => {
               e.stopPropagation();
               closeAllMenus();
-              await fetch(`${API_BASE}/proxies/${encodeURIComponent(g.name)}`, {
-                method: 'PUT',
-                headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: node })
-              });
-              loadPolicies();
+              try {
+                const putRes = await fetch(`${API_BASE}/proxies/${encodeURIComponent(g.name)}`, {
+                  method: 'PUT',
+                  headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ name: node })
+                });
+                if (!putRes.ok) {
+                  showToast(`内核不支持手动切换 ${g.type} 策略组`);
+                  return;
+                }
+                showToast(`已切换 ${g.name} → ${node}`);
+                loadPolicies();
+              } catch {
+                showToast('切换节点失败');
+              }
             });
             menu.appendChild(item);
           });

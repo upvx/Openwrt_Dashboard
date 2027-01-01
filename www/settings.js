@@ -146,6 +146,7 @@
       <div class="s-tabs" id="sTabs">
         <button class="s-tab active" data-tab="engines" type="button">搜索引擎</button>
         <button class="s-tab" data-tab="bookmarks" type="button">常用站点</button>
+        <button class="s-tab" data-tab="openclash" type="button">OpenClash 卡片</button>
         <button class="s-tab" data-tab="router" type="button">路由器</button>
         <button class="s-tab" data-tab="appearance" type="button">壁纸与特效</button>
       </div>
@@ -177,6 +178,7 @@
 
   document.getElementById('openSettingsBtn')?.addEventListener('click', () => openSettings('engines'));
   document.getElementById('editBookmarksBtn')?.addEventListener('click', () => openSettings('bookmarks'));
+  document.getElementById('editOcCardsBtn')?.addEventListener('click', () => openSettings('openclash'));
   document.getElementById('editRouterBtn')?.addEventListener('click', () => openSettings('router'));
 
   document.getElementById('sTabs').addEventListener('click', (e) => {
@@ -199,8 +201,90 @@
     const body = document.getElementById('sBody');
     if (activeTab === 'engines') renderEnginesTab(body);
     else if (activeTab === 'bookmarks') renderBookmarksTab(body);
+    else if (activeTab === 'openclash') renderOpenClashTab(body);
     else if (activeTab === 'router') renderRouterTab(body);
     else if (activeTab === 'appearance') renderAppearanceTab(body);
+  }
+
+  // --- OpenClash 卡片自定义 Tab ---
+  function renderOpenClashTab(body) {
+    const selected = window.NavApp.getOcCards();
+    const metrics = window.NavApp.OC_METRICS;
+
+    body.innerHTML = `
+      <div class="s-group">
+        <div class="s-group-head">
+          <div class="s-group-title">选择要展示的监控指标（建议 4 或 6 项）</div>
+          <button class="s-mini-btn" id="ocResetBtn" type="button">恢复默认 6 项</button>
+        </div>
+        <div class="s-group-desc">点击下方标签可开启或关闭对应小卡片，卡片会自动铺满 OpenClash 面板。</div>
+        <div class="s-chips" id="ocMetricChips">
+          ${metrics.map(m => `
+            <button class="s-chip ${selected.includes(m.id) ? 'active' : ''}" data-metric="${m.id}" type="button">${esc(m.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">已启用卡片排序 (${selected.length})</div>
+        <div class="s-list" id="ocOrderList">
+          ${selected.map((id, idx) => {
+            const m = metrics.find(x => x.id === id);
+            return `
+              <div class="s-row">
+                <div class="s-row-info">
+                  <div class="s-row-title">${esc(m ? m.label : id)}</div>
+                </div>
+                <div class="s-row-actions">
+                  <button class="s-mini-btn" data-act="up" data-idx="${idx}" type="button" title="上移">↑</button>
+                  <button class="s-mini-btn" data-act="down" data-idx="${idx}" type="button" title="下移">↓</button>
+                  <button class="s-mini-btn danger" data-act="del" data-idx="${idx}" type="button">移除</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('ocResetBtn').addEventListener('click', () => {
+      window.NavApp.saveOcCards(window.NavApp.DEFAULT_OC_CARDS.slice());
+      toast('已恢复默认 6 项卡片');
+      renderBody();
+    });
+
+    document.getElementById('ocMetricChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-metric]');
+      if (!btn) return;
+      const id = btn.dataset.metric;
+      const next = selected.slice();
+      const idx = next.indexOf(id);
+      if (idx >= 0) {
+        if (next.length <= 2) { toast('至少保留 2 个小卡片'); return; }
+        next.splice(idx, 1);
+      } else {
+        next.push(id);
+      }
+      window.NavApp.saveOcCards(next);
+      renderBody();
+    });
+
+    document.getElementById('ocOrderList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const act = btn.dataset.act;
+      const next = selected.slice();
+      if (act === 'del') {
+        if (next.length <= 2) { toast('至少保留 2 个小卡片'); return; }
+        next.splice(idx, 1);
+      } else if (act === 'up' && idx > 0) {
+        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+      } else if (act === 'down' && idx < next.length - 1) {
+        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      }
+      window.NavApp.saveOcCards(next);
+      renderBody();
+    });
   }
 
   // --- 1. 搜索引擎 Tab ---

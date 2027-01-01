@@ -183,8 +183,8 @@
     }
     .badge:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
 
-    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .stat-item { background: rgba(255, 255, 255, 0.04); border-radius: 14px; padding: 11px 14px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 10px; flex: 1; }
+    .stat-item { background: rgba(255, 255, 255, 0.04); border-radius: 14px; padding: 11px 14px; display: flex; flex-direction: column; justify-content: center; }
     .stat-label { font-size: 12px; color: var(--text-sub); margin-bottom: 3px; }
     .stat-val { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -229,7 +229,18 @@
       padding: 0 4px;
       margin-bottom: -8px;
     }
-    .section-title { font-size: 13px; font-weight: 600; color: var(--text-sub); letter-spacing: 0.4px; }
+    .section-title { font-size: 13px; font-weight: 600; color: rgba(245, 245, 247, 0.78); letter-spacing: 0.4px; }
+    .section-head .badge {
+      color: rgba(245, 245, 247, 0.88);
+      background: rgba(24, 24, 28, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .section-head .badge:hover {
+      background: rgba(44, 44, 50, 0.72);
+      color: #fff;
+    }
 
     .policy-grid {
       display: grid;
@@ -295,12 +306,11 @@
   <link rel="stylesheet" href="settings.css" />
 </head>
 <body>
-  <button class="glass settings-fab" id="openSettingsBtn" type="button" title="自定义设置（搜索、站点、路由器、壁纸与特效）">
+  <button class="glass settings-fab" id="openSettingsBtn" type="button" title="自定义设置">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
       <circle cx="12" cy="12" r="3"></circle>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
     </svg>
-    <span>设置</span>
   </button>
   <div class="container">
     <div class="header">
@@ -331,16 +341,12 @@
             <span class="badge" id="ocMode">连接中</span>
           </div>
           <div style="display:flex; gap:6px;">
+            <button class="badge" id="editOcCardsBtn" type="button" title="自定义 OpenClash 展示卡片">卡片</button>
             <button class="badge" id="setSecretBtn" type="button">密钥</button>
             <a class="badge" id="zashboardLink" target="_blank">Zashboard ↗</a>
           </div>
         </div>
-        <div class="stats-grid">
-          <div class="stat-item"><div class="stat-label">实时下载</div><div class="stat-val" id="ocDownSpeed">--</div></div>
-          <div class="stat-item"><div class="stat-label">实时上传</div><div class="stat-val" id="ocUpSpeed">--</div></div>
-          <div class="stat-item"><div class="stat-label">活跃连接</div><div class="stat-val" id="ocConns">--</div></div>
-          <div class="stat-item"><div class="stat-label">累计流量</div><div class="stat-val" id="ocTotal">--</div></div>
-        </div>
+        <div class="stats-grid" id="ocStatsGrid"></div>
       </div>
 
       <div class="glass panel">
@@ -602,10 +608,50 @@
       if (q && target) window.open(target.url + encodeURIComponent(q), '_blank');
     });
 
+    const OC_METRICS = [
+      { id: 'downSpeed', label: '实时下载' },
+      { id: 'upSpeed', label: '实时上传' },
+      { id: 'conns', label: '活跃连接' },
+      { id: 'totalTraffic', label: '累计流量' },
+      { id: 'memUsage', label: '内核内存' },
+      { id: 'downTotal', label: '累计下载' },
+      { id: 'upTotal', label: '累计上传' },
+      { id: 'proxyCount', label: '可用节点' }
+    ];
+    const DEFAULT_OC_CARDS = ['downSpeed', 'upSpeed', 'conns', 'totalTraffic', 'memUsage', 'downTotal'];
+    let OC_CARDS = loadJson('nav_oc_cards', DEFAULT_OC_CARDS);
+    if (!Array.isArray(OC_CARDS) || !OC_CARDS.length) OC_CARDS = DEFAULT_OC_CARDS.slice();
+    const ocValues = {};
+
+    function renderOcCards() {
+      const grid = document.getElementById('ocStatsGrid');
+      if (!grid) return;
+      grid.innerHTML = OC_CARDS.map(id => {
+        const meta = OC_METRICS.find(m => m.id === id);
+        if (!meta) return '';
+        const val = ocValues[id] !== undefined ? ocValues[id] : '--';
+        return `<div class="stat-item"><div class="stat-label">${escapeHtml(meta.label)}</div><div class="stat-val" data-oc-val="${id}">${escapeHtml(val)}</div></div>`;
+      }).join('');
+    }
+    function setOcValue(id, val) {
+      ocValues[id] = val;
+      const el = document.querySelector(`[data-oc-val="${id}"]`);
+      if (el) el.textContent = val;
+    }
+    renderOcCards();
+
     window.NavApp = {
       DEFAULT_ENGINES,
       DEFAULT_BOOKMARKS,
       DEFAULT_ROUTER_CONFIG,
+      OC_METRICS,
+      DEFAULT_OC_CARDS,
+      getOcCards: () => OC_CARDS,
+      saveOcCards: (list) => {
+        OC_CARDS = list.length ? list : DEFAULT_OC_CARDS.slice();
+        localStorage.setItem('nav_oc_cards', JSON.stringify(OC_CARDS));
+        renderOcCards();
+      },
       getEngines: () => ENGINE_LIST,
       saveEngines: (list) => {
         ENGINE_LIST = list.length ? list : JSON.parse(JSON.stringify(DEFAULT_ENGINES));
@@ -744,12 +790,17 @@
         const downTotal = conn.downloadTotal || 0;
         if (lastTime !== null) {
           const dt = Math.max(0.5, (now - lastTime) / 1000);
-          document.getElementById('ocUpSpeed').textContent = formatBytes((upTotal - lastUp) / dt, true);
-          document.getElementById('ocDownSpeed').textContent = formatBytes((downTotal - lastDown) / dt, true);
+          setOcValue('upSpeed', formatBytes((upTotal - lastUp) / dt, true));
+          setOcValue('downSpeed', formatBytes((downTotal - lastDown) / dt, true));
         }
         lastUp = upTotal; lastDown = downTotal; lastTime = now;
-        document.getElementById('ocConns').textContent = (conn.connections || []).length;
-        document.getElementById('ocTotal').textContent = formatBytes(upTotal + downTotal);
+        setOcValue('conns', String((conn.connections || []).length));
+        setOcValue('totalTraffic', formatBytes(upTotal + downTotal));
+        setOcValue('downTotal', formatBytes(downTotal));
+        setOcValue('upTotal', formatBytes(upTotal));
+        if (typeof conn.memory === 'number') {
+          setOcValue('memUsage', formatBytes(conn.memory));
+        }
       } catch {
         dot.className = 'dot offline';
         modeEl.textContent = '离线 / 密钥错误';
@@ -767,6 +818,10 @@
         if (!res.ok) throw new Error();
         const data = await res.json();
         const proxies = data.proxies || {};
+        const nodeCount = Object.values(proxies).filter(
+          p => !['Selector', 'URLTest', 'Fallback', 'LoadBalance', 'Direct', 'Reject', 'Pass', 'Compatible'].includes(p.type)
+        ).length;
+        setOcValue('proxyCount', String(nodeCount));
 
         const groups = Object.values(proxies).filter(
           p => ['Selector', 'URLTest', 'Fallback'].includes(p.type) && p.name !== 'GLOBAL'

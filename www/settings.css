@@ -1,26 +1,26 @@
-/* 右上角设置入口按钮 */
+/* 右上角圆形设置图标按钮 */
 .settings-fab {
   position: fixed;
   top: 18px;
   right: 20px;
   z-index: 60;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 99px;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
+  justify-content: center;
+  color: rgba(245, 245, 247, 0.78);
   cursor: pointer;
 }
 .settings-fab:hover {
   background: var(--card-hover);
   border-color: var(--border-hover);
+  color: #fff;
 }
 @media (max-width: 640px) {
-  .settings-fab { top: 12px; right: 12px; padding: 7px 11px; }
-  .settings-fab span { display: none; }
+  .settings-fab { top: 12px; right: 12px; width: 34px; height: 34px; }
 }
 
 /* 设置中心弹窗 */
