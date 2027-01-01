@@ -1,4 +1,8 @@
 (function () {
+  const APP_VERSION = '2.0.0';
+  const UPDATE_AUTO_KEY = 'nav_auto_check_update';
+  const UPDATE_CACHE_KEY = 'nav_update_cache';
+  const ONBOARD_KEY = 'nav_onboarded';
   const WP_CONFIG_KEY = 'nav_wallpaper_config';
   const BING_DAILY_URL = 'https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN';
   const BING_RANDOM_URL = 'https://bing.biturl.top/?resolution=1920&format=image&index=random&mkt=zh-CN';
@@ -12,8 +16,9 @@
   ];
 
   const ROUTER_PRESETS = [
-    { id: 'auto', label: '自动识别 (OpenWrt)', mode: 'auto', name: 'OpenWrt', showAdminLink: false, adminLabel: '管理后台' },
-    { id: 'mt3600be', label: 'GL.iNet MT3600BE', mode: 'custom', name: 'MT3600BE', showAdminLink: true, adminLabel: 'GL.iNet' },
+    { id: 'auto', label: '自动识别 (OpenWrt)', mode: 'auto', name: 'OpenWrt', sysinfoUrl: '', showAdminLink: false, adminLabel: '管理后台', showRouterCard: true },
+    { id: 'local_pc', label: '本机电脑 (local-server.py)', mode: 'auto', name: 'My PC', sysinfoUrl: 'http://127.0.0.1:18080/cgi-bin/sysinfo', showAdminLink: false, adminLabel: '管理后台', showRouterCard: true },
+    { id: 'mt3600be', label: 'GL.iNet MT3600BE', mode: 'custom', name: 'MT3600BE', sysinfoUrl: '', showAdminLink: true, adminLabel: 'GL.iNet', showRouterCard: true },
     { id: 'mt6000', label: 'GL.iNet MT6000 (Flint 2)', mode: 'custom', name: 'MT6000', showAdminLink: true, adminLabel: 'GL.iNet' },
     { id: 'mt3000', label: 'GL.iNet MT3000 (Beryl AX)', mode: 'custom', name: 'MT3000', showAdminLink: true, adminLabel: 'GL.iNet' },
     { id: 'ax6000', label: '小米 AX6000', mode: 'custom', name: 'Redmi / 小米 AX6000', showAdminLink: false, adminLabel: '管理后台' },
@@ -622,7 +627,7 @@
       <div class="s-group">
         <div class="s-group-title">右侧设备型号预设</div>
         <div class="s-group-desc">
-          支持自动识别 OpenWrt 路由器或本机电脑${detected ? `（当前检测到：${esc(detected)}）` : ''}，也可以关闭右侧设备卡片仅保留代理面板。
+          支持自动识别 OpenWrt 路由器或本机电脑${detected ? `（当前检测到：${esc(detected)}）` : ''}。注：浏览器扩展无法直接读取本机硬件，如需监控本机电脑请运行仓库自带的 <code>python local-server.py</code> 并选择「本机电脑」预设；不需要可关闭下方开关。
         </div>
         <label class="s-switch-row">
           <span>显示右侧设备状态监控卡片</span>
@@ -704,6 +709,8 @@
       window.NavApp.saveRouterConfig(Object.assign({}, cfg, {
         mode: p.mode,
         name: p.name,
+        sysinfoUrl: p.sysinfoUrl !== undefined ? p.sysinfoUrl : (cfg.sysinfoUrl || ''),
+        showRouterCard: p.showRouterCard !== undefined ? p.showRouterCard : true,
         showAdminLink: p.showAdminLink,
         adminLabel: p.adminLabel
       }));
@@ -1027,14 +1034,52 @@
     });
   }
 
-  // --- 5. 关于 Tab ---
+  // --- 5. 关于 Tab + 版本更新检查 ---
+  function compareVer(a, b) {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const na = pa[i] || 0, nb = pb[i] || 0;
+      if (na !== nb) return na > nb ? 1 : -1;
+    }
+    return 0;
+  }
+
+  async function checkGithubUpdate(force = false) {
+    try {
+      if (!force) {
+        const cached = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || 'null');
+        if (cached && Date.now() - cached.ts < 6 * 3600 * 1000) return cached;
+      }
+      const res = await fetch('https://api.github.com/repos/upvx/Shihatsu_Dash/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' }
+      });
+      if (!res.ok) throw new Error();
+      const d = await res.json();
+      const info = {
+        ts: Date.now(),
+        tag: d.tag_name || `v${APP_VERSION}`,
+        url: d.html_url || 'https://github.com/upvx/Shihatsu_Dash/releases',
+        hasNew: compareVer(d.tag_name, APP_VERSION) > 0
+      };
+      localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(info));
+      return info;
+    } catch {
+      return null;
+    }
+  }
+
   function renderAboutTab(body) {
+    const autoCheck = localStorage.getItem(UPDATE_AUTO_KEY) !== 'false';
+    let cachedUpdate = null;
+    try { cachedUpdate = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || 'null'); } catch {}
+
     body.innerHTML = `
       <div class="s-group">
         <div class="s-about-hero">
           <div class="s-about-brand">
             <span class="s-about-name">始発駅 · Shihatsu_Dash</span>
-            <span class="s-about-ver">v2.0.0</span>
+            <span class="s-about-ver">v${APP_VERSION}</span>
           </div>
           <span class="s-label">MIT License</span>
         </div>
@@ -1056,11 +1101,29 @@
       </div>
 
       <div class="s-group">
-        <div class="s-group-title">v2.0.0 最新特性</div>
+        <div class="s-group-head">
+          <div class="s-group-title">版本更新</div>
+          <button class="s-mini-btn" id="checkUpdateBtn" type="button">立即检查更新</button>
+        </div>
+        <label class="s-switch-row">
+          <span>启动时自动检查 GitHub 新版本</span>
+          <input type="checkbox" id="autoUpdateToggle" ${autoCheck ? 'checked' : ''} />
+        </label>
+        <div class="s-group-desc" id="updateStatusText" style="margin-top:0;">
+          ${cachedUpdate
+            ? (cachedUpdate.hasNew
+              ? `发现新版本 <strong style="color:var(--green);">${esc(cachedUpdate.tag)}</strong>，<a href="${esc(cachedUpdate.url)}" target="_blank" rel="noopener" style="color:#64d2ff;">前往 GitHub Release 下载 ↗</a>`
+              : `当前已是最新版本（${esc(cachedUpdate.tag)}）`)
+            : '点击右侧按钮检查 GitHub 最新发布版本'}
+        </div>
+      </div>
+
+      <div class="s-group">
+        <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
           <li><strong>股票行情条与金融快讯</strong>：顶部展示活跃节点延迟涨跌（↑/↓/→）、迷你趋势折线与区域/全网行情快讯，自动过滤机场信息伪节点，支持定时轻测速。</li>
           <li><strong>双栏对称实时监控</strong>：OpenClash 支持一键切模式、自定义监控小卡片与速率曲线；右侧支持自动识别多款路由器型号与 CPU/温度趋势图。</li>
-          <li><strong>桌面端本机适配</strong>：支持 Mihomo / Clash Verge / Sparkle / FlClash 一键预设，配套零依赖 <code>local-server.py</code> 本机运行。</li>
+          <li><strong>桌面端与浏览器扩展</strong>：支持 Mihomo / Clash Verge / Sparkle / FlClash 一键预设、Chrome/Edge 新标签页扩展及零依赖 <code>local-server.py</code> 本机运行。</li>
           <li><strong>视觉与高度自定义</strong>：动态天气背景特效、Bing/网址/本地上传壁纸平滑淡入、自定义搜索引擎快捷键、常用站点、世界时间与 JSON 配置备份，全面适配 iPhone / iPad。</li>
         </ul>
       </div>
@@ -1070,5 +1133,75 @@
         Powered by Gemini · Crafted with ♥ by upvx
       </div>
     `;
+
+    document.getElementById('autoUpdateToggle')?.addEventListener('change', (e) => {
+      localStorage.setItem(UPDATE_AUTO_KEY, e.target.checked ? 'true' : 'false');
+      toast(e.target.checked ? '已开启自动检查更新' : '已关闭自动检查更新');
+    });
+
+    document.getElementById('checkUpdateBtn')?.addEventListener('click', async () => {
+      const statusEl = document.getElementById('updateStatusText');
+      if (statusEl) statusEl.textContent = '正在检查 GitHub 最新版本...';
+      const info = await checkGithubUpdate(true);
+      if (!info) {
+        if (statusEl) statusEl.textContent = '检查更新失败，请检查网络连接';
+        toast('检查更新失败');
+        return;
+      }
+      if (info.hasNew) {
+        if (statusEl) statusEl.innerHTML = `发现新版本 <strong style="color:var(--green);">${esc(info.tag)}</strong>，<a href="${esc(info.url)}" target="_blank" rel="noopener" style="color:#64d2ff;">前往 GitHub Release 下载 ↗</a>`;
+        toast(`发现新版本 ${info.tag}`);
+      } else {
+        if (statusEl) statusEl.textContent = `当前已是最新版本（${info.tag}）`;
+        toast('当前已是最新版本');
+      }
+    });
+  }
+
+  // 启动时自动检查更新（静默，每 6 小时最多 1 次）
+  if (localStorage.getItem(UPDATE_AUTO_KEY) !== 'false') {
+    setTimeout(async () => {
+      const info = await checkGithubUpdate(false);
+      if (info && info.hasNew) {
+        toast(`发现新版本 ${info.tag}，可在「设置 → 关于」查看`);
+      }
+    }, 3500);
+  }
+
+  // --- 首次使用快速引导弹窗 ---
+  if (!localStorage.getItem(ONBOARD_KEY)) {
+    const obMask = document.createElement('div');
+    obMask.className = 's-modal-mask open';
+    obMask.innerHTML = `
+      <div class="s-modal" style="max-width:460px;">
+        <div class="s-header">
+          <div class="s-title">欢迎来到 始発駅 · Shihatsu_Dash</div>
+          <button class="s-close" id="obCloseBtn" type="button">✕</button>
+        </div>
+        <div class="s-body" style="gap:12px;">
+          <div class="s-group-desc" style="margin-top:0;font-size:13px;line-height:1.6;">
+            只需简单一步配置，即可开始使用你的个人毛玻璃导航与网络监控站台：
+          </div>
+          <ul class="s-changelog">
+            <li><strong>连接代理与设备</strong>：点击右上角 ⚙ →「内核与设备」，选择 OpenClash（路由器）或 Mihomo / Sparkle / FlClash（本机），填好外部控制地址与密钥。</li>
+            <li><strong>本机硬件监控</strong>：浏览器扩展默认仅展示代理卡片；如需查看本机 CPU/内存，运行 <code>python local-server.py</code> 并选择「本机电脑」预设。</li>
+            <li><strong>个性定制</strong>：可在设置中自由修改搜索引擎快捷键、常用站点、壁纸（支持本地上传）与动态天气特效。</li>
+          </ul>
+          <div class="s-btn-row" style="margin-top:4px;">
+            <button class="s-btn" id="obSkipBtn" type="button">稍后配置</button>
+            <button class="s-btn primary" id="obConfigBtn" type="button">立即配置</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(obMask);
+    const finishOnboard = (openCfg) => {
+      localStorage.setItem(ONBOARD_KEY, '1');
+      obMask.classList.remove('open');
+      setTimeout(() => obMask.remove(), 250);
+      if (openCfg) openSettings('router');
+    };
+    obMask.querySelector('#obCloseBtn').addEventListener('click', () => finishOnboard(false));
+    obMask.querySelector('#obSkipBtn').addEventListener('click', () => finishOnboard(false));
+    obMask.querySelector('#obConfigBtn').addEventListener('click', () => finishOnboard(true));
   }
 })();

@@ -15,6 +15,7 @@
     "https://geocoding-api.open-meteo.com/*",
     "https://bing.biturl.top/*",
     "https://www.google.com/*",
-    "https://flagcdn.com/*"
+    "https://flagcdn.com/*",
+    "https://api.github.com/*"
   ]
 }
