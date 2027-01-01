@@ -23,6 +23,6 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "始発駅 · Shihatsu_Dash ${GITHUB_REF_NAME}"
+          name: "始発駅 · Shihatsu_Dash ${{ github.ref_name }}"
           generate_release_notes: true
-          files: "Shihatsu_Dash-${GITHUB_REF_NAME}-chrome-extension.zip"
+          files: "Shihatsu_Dash-${{ github.ref_name }}-chrome-extension.zip"
