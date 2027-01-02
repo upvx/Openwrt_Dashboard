@@ -260,6 +260,7 @@
   height: 10px;
   flex-shrink: 0;
   margin: 0;
+  transform: translateY(-1px);
 }
 .ticker-delay {
   display: inline-flex;

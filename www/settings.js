@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.3.2';
+  const APP_VERSION = '2.3.3';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -1290,6 +1290,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>行情跑马灯国旗视觉微调</strong>：针对 Windows/macOS 字体下行留白偏移，对行情条国旗图标做 <code>-1px</code> 光学居中补偿，与右侧节点名称严格齐平。</li>
           <li><strong>行情跑马灯小卡片居中对齐优化</strong>：统一节点行情卡片固定高度与 <code>line-height: 1</code>，确保国旗图标、节点名、延迟数字、涨跌箭头与趋势图严格位于小卡片垂直中线上。</li>
           <li><strong>排版与视觉细节修复</strong>：修复世界时间（城市名、时间与 <code>+1/-1</code> 角标）及行情快讯栏国旗/数字的基线对齐问题；优化天气特效卡片边缘反光，移除多余顶边亮线。</li>
           <li><strong>天气特效与毛玻璃卡片互动</strong>：新增前景轻量交互层与玻璃边框光影联动——雨滴落到卡片顶边溅起微弱水花、雪花落边轻积并支持悬停震落、雷雨闪电打亮卡片顶边、晴朗微光边缘暖色折射。</li>
