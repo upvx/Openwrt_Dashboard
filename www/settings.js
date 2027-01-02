@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.3.4';
+  const APP_VERSION = '2.3.5';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -1290,6 +1290,7 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>iOS Safari 原生全屏沉浸体验修复</strong>：移除触发 Safari 固定栏采样锁色的全屏 <code>position: fixed</code> 实色背景层与常驻隐藏弹窗遮罩，使网页内容与壁纸自然延伸至底部悬浮地址栏与顶部渐进模糊状态栏区域。</li>
           <li><strong>移动端沉浸体验与搜索栏修复</strong>：移除 <code>theme-color</code> 强制纯色栏声明以消除 iPhone Safari 上下黑边；修复安卓 Chrome 等窄屏设备下搜索框输入框挤压导致蓝色搜索按钮溢出卡片的问题，并精简去掉搜索栏占位提示文字。</li>
           <li><strong>行情跑马灯国旗视觉微调</strong>：针对 Windows/macOS 字体下行留白偏移，对行情条国旗图标做 <code>-1px</code> 光学居中补偿，与右侧节点名称严格齐平。</li>
           <li><strong>行情跑马灯小卡片居中对齐优化</strong>：统一节点行情卡片固定高度与 <code>line-height: 1</code>，确保国旗图标、节点名、延迟数字、涨跌箭头与趋势图严格位于小卡片垂直中线上。</li>
@@ -1363,6 +1364,7 @@
             只需简单一步配置，即可开始使用你的个人毛玻璃导航与网络监控站台：
           </div>
           <ul class="s-changelog">
+          <li><strong>iOS Safari 原生全屏沉浸体验修复</strong>：移除触发 Safari 固定栏采样锁色的全屏 <code>position: fixed</code> 实色背景层与常驻隐藏弹窗遮罩，使网页内容与壁纸自然延伸至底部悬浮地址栏与顶部渐进模糊状态栏区域。</li>
           <li><strong>移动端沉浸体验与搜索栏修复</strong>：移除 <code>theme-color</code> 强制纯色栏声明以消除 iPhone Safari 上下黑边；修复安卓 Chrome 等窄屏设备下搜索框输入框挤压导致蓝色搜索按钮溢出卡片的问题，并精简去掉搜索栏占位提示文字。</li>
             <li><strong>连接代理与设备</strong>：点击右上角 ⚙ →「内核与设备」，选择 OpenClash（路由器）或 Mihomo / Sparkle / FlClash（本机），填好外部控制地址与密钥。</li>
             <li><strong>本机硬件监控</strong>：浏览器扩展默认仅展示代理卡片；如需查看本机 CPU/内存，运行 <code>python local-server.py</code> 并选择「本机电脑」预设。</li>

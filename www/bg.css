@@ -8,7 +8,11 @@
 
 html {
   background-color: #070910;
-  overscroll-behavior-y: none;
+  background-image:
+    radial-gradient(circle at 18% 14%, rgba(10, 132, 255, 0.24), transparent 44%),
+    radial-gradient(circle at 82% 20%, rgba(48, 209, 88, 0.14), transparent 40%),
+    radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.20), transparent 48%);
+  background-attachment: fixed;
 }
 
 body {
@@ -18,34 +22,13 @@ body {
   min-height: 100dvh;
 }
 
-/* 底层柔和暗色渐变兜底，加载壁纸前绝不生硬全黑 */
-body::before {
-  content: "";
-  position: fixed;
-  top: -120px;
-  right: -60px;
-  bottom: -120px;
-  left: -60px;
-  min-height: calc(100lvh + 240px);
-  z-index: -3;
-  background-color: #070910;
-  background-image:
-    radial-gradient(circle at 18% 14%, rgba(10, 132, 255, 0.24), transparent 44%),
-    radial-gradient(circle at 82% 20%, rgba(48, 209, 88, 0.14), transparent 40%),
-    radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.20), transparent 48%);
-  transform: translateZ(0);
-}
-
 /* 壁纸图层：预加载完成后柔和淡入，避免突兀闪现 */
 body::after {
   content: "";
   position: fixed;
-  top: -120px;
-  right: -60px;
-  bottom: -120px;
-  left: -60px;
-  min-height: calc(100lvh + 240px);
+  inset: 0;
   z-index: -2;
+  background-color: transparent;
   background-image: var(--bg-image);
   background-size: cover;
   background-position: center center;

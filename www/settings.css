@@ -36,7 +36,7 @@
   background: rgba(0, 0, 0, 0.56);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   padding: 20px;
@@ -46,6 +46,7 @@
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 .s-modal-mask.open {
+  display: flex;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
