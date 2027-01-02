@@ -12,7 +12,6 @@ html {
     radial-gradient(circle at 18% 14%, rgba(10, 132, 255, 0.24), transparent 44%),
     radial-gradient(circle at 82% 20%, rgba(48, 209, 88, 0.14), transparent 40%),
     radial-gradient(circle at 50% 88%, rgba(94, 92, 230, 0.20), transparent 48%);
-  background-attachment: fixed;
 }
 
 body {
@@ -74,6 +73,30 @@ body.bg-gradient-mode::after {
 .container {
   position: relative;
   z-index: 1;
+}
+
+/* iOS Safari (Liquid Glass)：避免全屏 position:fixed 贴边触发上下纯色采样条遮挡内容 */
+@supports (-webkit-touch-callout: none) {
+  body {
+    overflow-x: clip;
+  }
+  body::after {
+    position: absolute;
+    top: -120px;
+    right: 0;
+    bottom: -120px;
+    left: 0;
+    transform: none;
+  }
+  body.bg-ready::after {
+    transform: none;
+  }
+  #weatherCanvas,
+  #weatherFxFront {
+    top: 2px;
+    bottom: 2px;
+    height: calc(100vh - 4px);
+  }
 }
 
 /* 仅在雷雨闪电瞬间为卡片顶边叠加极短冷白反光，平时保持原生细边框 */
