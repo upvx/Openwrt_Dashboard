@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
   const UPDATE_AUTO_KEY = 'nav_auto_check_update';
   const UPDATE_CACHE_KEY = 'nav_update_cache';
   const ONBOARD_KEY = 'nav_onboarded';
@@ -1290,6 +1290,8 @@
       <div class="s-group">
         <div class="s-group-title">v${APP_VERSION} 最新特性</div>
         <ul class="s-changelog">
+          <li><strong>天气特效与毛玻璃卡片互动</strong>：新增前景轻量交互层与玻璃边框光影联动——雨滴落到卡片顶边溅起微弱水花、雪花落边轻积并支持悬停震落、雷雨闪电打亮卡片顶边、晴朗微光边缘暖色折射。</li>
+          <li><strong>在线 Demo 演示模式</strong>：支持托管于 GitHub Pages（或 URL 附带 <code>?demo=1</code>），内置硬件监控、代理速率曲线、14 节点与 12 策略组模拟数据。</li>
           <li><strong>多硬件设备 iOS 叠放卡片</strong>：支持添加多台 OpenWrt 路由器、软路由或本机电脑，卡片下方显示白色分页圆点，鼠标移至卡片左右边缘显示极简毛玻璃切换按钮，支持移动端滑动手势与自定义定时自动轮播（悬停暂停）。</li>
           <li><strong>双曲线趋势图正圆锚点优化</strong>：修复 OpenClash 与设备卡片趋势图圆点在宽屏下被拉伸为椭圆的问题，新增上传速率与温度实时圆点，并在两点重合时自动智能错开与描边分层。</li>
           <li><strong>行情与趋势图全面升级</strong>：折线升级为二次贝塞尔平滑曲线 + 底部渐变面积填充 + 末端实时水波扩散圆点动画，并修复偶发超时压扁正常延迟曲线的问题。</li>
