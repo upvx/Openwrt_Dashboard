@@ -230,10 +230,14 @@
       ['🇯🇵 大阪 IIJ 02', 'Trojan', 71],
       ['🇸🇬 新加坡 GIA 01', 'Shadowsocks', 53],
       ['🇹🇼 台北 Hinet 01', 'VMess', 49],
+      ['🇰🇷 首尔 KT 01', 'Shadowsocks', 68],
       ['🇺🇸 洛杉矶 CN2 01', 'VLESS', 138],
       ['🇺🇸 圣何塞 9929 02', 'Trojan', 152],
       ['🇬🇧 伦敦 01', 'VLESS', 194],
-      ['🇩🇪 法兰克福 01', 'Trojan', 182]
+      ['🇩🇪 法兰克福 01', 'Trojan', 182],
+      ['🇳🇱 阿姆斯特丹 01', 'VLESS', 188],
+      ['🇦🇺 悉尼 01', 'Shadowsocks', 146],
+      ['🇨🇦 温哥华 01', 'Trojan', 158]
     ];
     const proxies = {
       DIRECT: { name: 'DIRECT', type: 'Direct', history: [] },
@@ -253,7 +257,7 @@
     proxies['⚡ 自动选择'] = {
       name: '⚡ 自动选择',
       type: 'URLTest',
-      now: '🇭🇰 香港 IEPL 01',
+      now: '🇭🇰 香港 BGP 02',
       all: ['🇭🇰 香港 IEPL 01', '🇭🇰 香港 BGP 02', '🇹🇼 台北 Hinet 01', '🇸🇬 新加坡 GIA 01', '🇯🇵 东京 软银 01']
     };
     proxies['🤖 AI 服务'] = {
@@ -268,11 +272,47 @@
       now: '🇸🇬 新加坡 GIA 01',
       all: ['🇭🇰 香港 IEPL 01', '🇹🇼 台北 Hinet 01', '🇸🇬 新加坡 GIA 01', '🇯🇵 东京 软银 01', '🇺🇸 洛杉矶 CN2 01']
     };
+    proxies['📺 YouTube'] = {
+      name: '📺 YouTube',
+      type: 'Selector',
+      now: '🇹🇼 台北 Hinet 01',
+      all: ['🇹🇼 台北 Hinet 01', '🇭🇰 香港 IEPL 01', '🇯🇵 东京 软银 01', '🇸🇬 新加坡 GIA 01', '🇺🇸 圣何塞 9929 02']
+    };
     proxies['🎮 游戏加速'] = {
       name: '🎮 游戏加速',
       type: 'Fallback',
       now: '🇯🇵 东京 软银 01',
-      all: ['🇯🇵 东京 软银 01', '🇯🇵 大阪 IIJ 02', '🇭🇰 香港 IEPL 01', '🇸🇬 新加坡 GIA 01']
+      all: ['🇯🇵 东京 软银 01', '🇯🇵 大阪 IIJ 02', '🇰🇷 首尔 KT 01', '🇭🇰 香港 IEPL 01']
+    };
+    proxies['✈️ Telegram'] = {
+      name: '✈️ Telegram',
+      type: 'Selector',
+      now: '🇯🇵 大阪 IIJ 02',
+      all: ['🇯🇵 大阪 IIJ 02', '🇸🇬 新加坡 GIA 01', '🇭🇰 香港 BGP 02', '🇳🇱 阿姆斯特丹 01']
+    };
+    proxies['💻 GitHub'] = {
+      name: '💻 GitHub',
+      type: 'Selector',
+      now: '🇺🇸 圣何塞 9929 02',
+      all: ['🇺🇸 圣何塞 9929 02', '🇺🇸 洛杉矶 CN2 01', '🇯🇵 东京 软银 01', '🇬🇧 伦敦 01']
+    };
+    proxies['🎵 Spotify'] = {
+      name: '🎵 Spotify',
+      type: 'Selector',
+      now: '🇰🇷 首尔 KT 01',
+      all: ['🇰🇷 首尔 KT 01', '🇯🇵 东京 软银 01', '🇺🇸 洛杉矶 CN2 01', '🇬🇧 伦敦 01']
+    };
+    proxies['🇪🇺 欧洲节点'] = {
+      name: '🇪🇺 欧洲节点',
+      type: 'URLTest',
+      now: '🇩🇪 法兰克福 01',
+      all: ['🇩🇪 法兰克福 01', '🇬🇧 伦敦 01', '🇳🇱 阿姆斯特丹 01']
+    };
+    proxies['🌏 亚太备用'] = {
+      name: '🌏 亚太备用',
+      type: 'Fallback',
+      now: '🇦🇺 悉尼 01',
+      all: ['🇦🇺 悉尼 01', '🇨🇦 温哥华 01', '🇬🇧 伦敦 01']
     };
     proxies['🎯 全球直连'] = {
       name: '🎯 全球直连',
