@@ -47,7 +47,7 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
-.wc-item { display: inline-flex; align-items: center; gap: 5px; }
+.wc-item { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1.4; }
 .wc-time { color: rgba(245, 245, 247, 0.78); font-weight: 500; }
 
 .weather-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -101,5 +101,5 @@
   font-size: 10px;
   color: rgba(245, 245, 247, 0.48);
   margin-left: 2px;
-  vertical-align: 1px;
+  line-height: 1;
 }

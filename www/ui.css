@@ -310,8 +310,10 @@
   white-space: nowrap;
   transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.brief-text .flag-ico {
-  vertical-align: -2px;
+.brief-text .flag-img {
+  width: 14px;
+  height: 10px;
+  vertical-align: -1px;
   margin-right: 3px;
 }
 .brief-text.fade {
