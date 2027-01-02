@@ -302,14 +302,17 @@
   flex-shrink: 0;
 }
 .brief-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline-block;
+  line-height: 1.5;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brief-text .flag-ico {
+  vertical-align: -2px;
+  margin-right: 3px;
 }
 .brief-text.fade {
   opacity: 0;
