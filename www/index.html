@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#05060a" />
   <title>始発駅</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
@@ -95,7 +94,7 @@
       background: rgba(36, 36, 38, 0.85);
     }
 
-    .engine-dropdown { position: relative; }
+    .engine-dropdown { position: relative; flex-shrink: 0; }
     .engine-btn {
       display: flex;
       align-items: center;
@@ -168,6 +167,8 @@
 
     .search-input {
       flex: 1;
+      min-width: 0;
+      width: 100%;
       background: transparent;
       border: none;
       color: var(--text);
@@ -177,6 +178,8 @@
     }
     .search-input::placeholder { color: var(--text-sub); }
     .search-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
       background: var(--accent);
       color: #fff;
       border: none;
@@ -503,7 +506,7 @@
         </button>
         <div class="engine-menu" id="engineMenu"></div>
       </div>
-      <input class="search-input" id="searchInput" type="text" placeholder="搜索..." autocomplete="off" autofocus />
+      <input class="search-input" id="searchInput" type="text" aria-label="搜索" autocomplete="off" autofocus />
       <button class="search-btn" type="submit">搜索</button>
     </form>
 
